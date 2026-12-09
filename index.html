@@ -71,7 +71,7 @@
   const el = id => document.getElementById(id);
   function toast(msg, error=false){const t=el('toast');t.textContent=msg;t.className='toast show'+(error?' error':'');setTimeout(()=>t.className='toast',3500)}
   // Isi dengan URL Web App (berakhiran /exec) jika halaman ini dihosting di luar Apps Script, mis. GitHub Pages.
-  const API_URL = '';
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzchM7p2ddEG_H1hi1VoqOe33Rz7rSshLDi8Li0BEAyUQHNIy2_GGNrkGuPnto4ybed/exec';
   function setBusy(b){document.querySelector('.table-wrap').classList.toggle('loading',b)}
   function fetchRecords(){
     if(window.google && google.script && google.script.run){
