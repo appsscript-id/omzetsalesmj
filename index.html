@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rekap Omzet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--navy:#142d4e;--navy2:#1c416b;--blue:#3478c8;--bg:#f4f7fb;--ink:#18283d;--muted:#718096;--line:#e7edf4;--green:#15966a;--red:#d94b55;--shadow:0 8px 28px rgba(26,51,83,.07)}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:'DM Sans',sans-serif;color:var(--ink)}
+    .topbar{background:linear-gradient(115deg,#112744,#1c416b);color:#fff;padding:22px max(24px,calc((100% - 1440px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{display:flex;align-items:center;gap:13px}.brand-icon{width:43px;height:43px;border-radius:13px;background:rgba(255,255,255,.13);display:grid;place-items:center;font-size:22px}.brand h1{font:800 20px Manrope;margin:0}.brand p{margin:3px 0 0;color:#c3d2e5;font-size:12px}
+    .top-right{font-size:12px;color:#d3e0ee;display:flex;align-items:center;gap:8px}.dot{width:7px;height:7px;border-radius:50%;background:#48d6a0}
+    .wrap{max-width:1440px;margin:0 auto;padding:27px 24px 50px}.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:21px}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1.3px;color:var(--blue);font-weight:700}.heading h2{font:800 25px Manrope;margin:5px 0 4px}.heading p{margin:0;color:var(--muted);font-size:13px}
+    button{font-family:inherit;cursor:pointer;border:0}.primary{background:var(--blue);color:#fff;border-radius:10px;padding:11px 16px;font-weight:700;font-size:13px;box-shadow:0 5px 12px #3478c82c}.primary:hover{background:#2868b4}.secondary{background:#fff;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px 13px;font-weight:600;font-size:12px}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:22px}.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px 18px;box-shadow:var(--shadow);min-width:0}.stat-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;font-weight:600}.stat-icon{width:31px;height:31px;border-radius:9px;background:#edf4fc;color:var(--blue);display:grid;place-items:center;font-size:15px}.stat-value{font:800 21px Manrope;margin-top:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stat-note{font-size:11px;color:#91a0b2;margin-top:4px}
+    .panel{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}.panel-head{padding:18px 19px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}.panel-head h3{font:700 15px Manrope;margin:0}.panel-head p{font-size:11px;color:var(--muted);margin:4px 0 0}
+    .filters{padding:14px 18px;display:flex;gap:9px;flex-wrap:wrap;border-bottom:1px solid var(--line)}input,select,textarea{font-family:inherit;color:var(--ink);border:1px solid #dfe6ef;border-radius:9px;padding:10px 11px;font-size:12px;outline:none;background:#fff;min-width:0}input:focus,select:focus,textarea:focus{border-color:#6da3e1;box-shadow:0 0 0 3px #3478c817}.search{flex:1;min-width:200px}.filters input[type=date]{width:145px}.filters select{min-width:120px}
+    .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:1050px}th{background:#f8fafd;color:#6c7c91;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.55px;padding:12px 13px;white-space:nowrap;border-bottom:1px solid var(--line)}td{padding:13px;border-bottom:1px solid #edf1f6;font-size:12px;vertical-align:middle}tbody tr:hover{background:#fbfdff}tbody tr:last-child td{border-bottom:0}.num{text-align:right;font-variant-numeric:tabular-nums}.customer{font-weight:700;color:#263d59}.desc{max-width:250px;color:#53657a}.pill{display:inline-flex;padding:5px 8px;border-radius:20px;font-size:10px;font-weight:700}.pill.ppn{background:#eaf6f1;color:#13835e}.pill.non{background:#fff3e8;color:#b66a21}.actions{display:flex;gap:6px}.icon-btn{width:29px;height:29px;border-radius:7px;background:#f1f5fa;color:#52667e}.icon-btn:hover{background:#e4edf7}.icon-btn.del{color:var(--red)}.empty{text-align:center;padding:45px 20px;color:var(--muted);font-size:13px}.empty strong{display:block;color:#354b64;margin-bottom:5px}.footer{padding:12px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;display:flex;justify-content:space-between}
+    .modal-backdrop{position:fixed;inset:0;background:#0c1c30a6;display:none;align-items:center;justify-content:center;padding:18px;z-index:10}.modal-backdrop.show{display:flex}.modal{width:min(680px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 80px #07182c55}.modal-head{padding:19px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.modal-head h3{font:800 17px Manrope;margin:0}.close{background:#f1f4f8;border-radius:8px;width:31px;height:31px;font-size:18px;color:#64748b}.form-grid{padding:20px 22px;display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:flex;flex-direction:column;gap:6px}.field.full{grid-column:1/-1}.field label{font-size:11px;font-weight:700;color:#52647a}.field input,.field select,.field textarea{width:100%}.field textarea{min-height:70px;resize:vertical}.calc{background:#f3f7fc;border:1px solid #e1eaf5;border-radius:10px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;grid-column:1/-1}.calc span{font-size:11px;color:var(--muted)}.calc strong{font:800 18px Manrope;color:var(--navy)}.modal-actions{padding:15px 22px 20px;display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line)}
+    .toast{position:fixed;right:22px;bottom:22px;padding:12px 16px;border-radius:10px;background:#183653;color:#fff;font-size:12px;box-shadow:var(--shadow);display:none;z-index:20;max-width:min(420px,calc(100% - 44px))}.toast.show{display:block}.toast.error{background:#a8323e}.loading{opacity:.55;pointer-events:none}
+    @media(max-width:850px){.stats{grid-template-columns:repeat(2,1fr)}.topbar{padding:18px 20px}.wrap{padding:22px 15px 35px}.heading h2{font-size:21px}}
+    @media(max-width:520px){.topbar{align-items:flex-start}.top-right{font-size:10px}.heading{align-items:flex-start;flex-direction:column}.heading .primary{width:100%}.stats{gap:9px}.stat{padding:13px}.stat-value{font-size:17px}.stat-top{font-size:10px}.panel-head{align-items:flex-start}.filters>*{width:100%!important}.form-grid{grid-template-columns:1fr;padding:16px}.field.full,.calc{grid-column:auto}.modal-head,.modal-actions{padding-left:16px;padding-right:16px}}
+  </style>
+</head> 
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="brand-icon">▤</div><div><h1>Rekap Omzet</h1><p>Sistem monitoring penjualan</p></div></div>
+    <div class="top-right"><span class="dot"></span> Terhubung ke Spreadsheet</div>
+  </header>
+
+  <main class="wrap">
+    <section class="heading">
+      <div><div class="eyebrow">Ringkasan bisnis</div><h2>Dashboard Omzet</h2><p>Pantau transaksi dan nilai penjualan dalam satu tampilan.</p></div>
+      <button class="secondary" onclick="loadData()">↻ &nbsp;Refresh Data</button>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><div class="stat-top">Total Omzet <span class="stat-icon">↗</span></div><div class="stat-value" id="statTotal">Rp 0</div><div class="stat-note">Akumulasi seluruh transaksi</div></div>
+      <div class="stat"><div class="stat-top">Transaksi <span class="stat-icon">▤</span></div><div class="stat-value" id="statCount">0</div><div class="stat-note">Jumlah baris transaksi</div></div>
+      <div class="stat"><div class="stat-top">Omzet PPN <span class="stat-icon">％</span></div><div class="stat-value" id="statPpn">Rp 0</div><div class="stat-note">Transaksi dengan jenis PPN</div></div>
+      <div class="stat"><div class="stat-top">Omzet Non PPN <span class="stat-icon">◫</span></div><div class="stat-value" id="statNon">Rp 0</div><div class="stat-note">Transaksi dengan jenis Non PPN</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><h3>Daftar Transaksi</h3><p>Data ditampilkan dari Spreadsheet. Perubahan dilakukan langsung di Spreadsheet.</p></div></div>
+      <div class="filters">
+        <input class="search" id="search" placeholder="Cari nomor nota, customer, atau uraian barang..." oninput="renderTable()">
+        <input type="date" id="dateFrom" title="Dari tanggal" onchange="renderTable()">
+        <input type="date" id="dateTo" title="Sampai tanggal" onchange="renderTable()">
+        <select id="typeFilter" onchange="renderTable()"><option value="">Semua Jenis</option><option>PPN</option><option>NON PPN</option></select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>No. Nota</th><th>No. Surat Jalan</th><th>Tanggal</th><th>Nama Customer</th><th>Uraian Barang</th><th class="num">Jumlah</th><th>Ukuran</th><th class="num">Harga</th><th class="num">Total</th><th>Jenis</th></tr></thead>
+          <tbody id="tableBody"><tr><td colspan="10" class="empty">Memuat data...</td></tr></tbody>
+        </table>
+      </div>
+      <div class="footer"><span id="rowInfo">0 transaksi</span><span>Rekap Omzet · Data dari Google Spreadsheet</span></div>
+    </section>
+  </main>
+  <div class="toast" id="toast"></div>
+
+<script>
+  let allRecords = [];
+  const rupiah = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
+  const number = n => new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(Number(n)||0);
+  const el = id => document.getElementById(id);
+  function toast(msg, error=false){const t=el('toast');t.textContent=msg;t.className='toast show'+(error?' error':'');setTimeout(()=>t.className='toast',3500)}
+  function setBusy(b){document.body.classList.toggle('loading',b)}
+  function loadData(){
+    setBusy(true);
+    google.script.run.withSuccessHandler(res=>{
+      allRecords=res.records||[]; const s=res.summary||{};
+      el('statTotal').textContent=rupiah(s.total);el('statCount').textContent=number(s.count);
+      el('statPpn').textContent=rupiah(s.ppn);el('statNon').textContent=rupiah(s.nonPpn);
+      renderTable();setBusy(false);
+    }).withFailureHandler(err=>{setBusy(false);toast(err.message||String(err),true);el('tableBody').innerHTML='<tr><td colspan="10" class="empty">Gagal memuat data. Periksa koneksi dan database.</td></tr>'}).getRecords();
+  }
+  function renderTable(){
+    const q=el('search').value.toLowerCase().trim(), from=el('dateFrom').value, to=el('dateTo').value, type=el('typeFilter').value;
+    const rows=allRecords.filter(r=>{
+      const hay=[r.noNota,r.noSuratJalan,r.customer,r.uraian,r.ukuran].join(' ').toLowerCase();
+      return (!q||hay.includes(q))&&(!from||r.tanggal>=from)&&(!to||r.tanggal<=to)&&(!type||r.jenis===type);
+    });
+    el('rowInfo').textContent=rows.length+' dari '+allRecords.length+' transaksi';
+    if(!rows.length){el('tableBody').innerHTML='<tr><td colspan="10" class="empty"><strong>Belum ada transaksi yang cocok</strong>Ubah kata kunci atau filter pencarian.</td></tr>';return}
+    el('tableBody').innerHTML=rows.map(r=>`<tr>
+      <td><b>${esc(r.noNota)}</b></td><td>${esc(r.noSuratJalan||'—')}</td><td>${formatDate(r.tanggal)}</td>
+      <td class="customer">${esc(r.customer)}</td><td class="desc">${esc(r.uraian)}</td>
+      <td class="num">${number(r.jumlah)}</td><td>${esc(r.ukuran||'—')}</td><td class="num">${number(r.harga)}</td>
+      <td class="num"><b>${rupiah(r.total)}</b></td><td><span class="pill ${r.jenis==='PPN'?'ppn':'non'}">${r.jenis==='PPN'?'PPN':(r.jenis==='NON PPN'?'Non PPN':esc(r.jenis))}</span></td>
+    </tr>`).join('');
+  }
+  function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+  function formatDate(s){if(!s)return '—';const p=s.split('-');return p.length===3?`${p[2]}-${p[1]}-${p[0]}`:esc(s)}
+  loadData();
+</script>
+</body>
+</html>
