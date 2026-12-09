@@ -74,6 +74,11 @@
     @media(max-width:520px){.topbar{align-items:flex-start}.top-right{font-size:10px}.stats{grid-template-columns:repeat(2,1fr);gap:9px}.stat{padding:13px}.stat-value{font-size:17px}.stat-top{font-size:10px}.chart-box{height:260px}}
     .up{color:#0f7a54}.down{color:#c13a44}
 
+    /* peringatan data & kartu transaksi (default desktop) */
+    .notice{background:#fff8e6;border:1px solid #f3dca0;color:#7a5600;border-radius:12px;padding:11px 14px;font-size:12px;line-height:1.55;margin:0 0 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    .notice[hidden]{display:none}.notice .msgs{flex:1;min-width:220px}.notice .msgs div+div{margin-top:4px}.notice button{white-space:nowrap}
+    .mob-sort{display:none}.cards{display:none}
+
     /* filter: wadah lanjutan & tombol (desktop tetap satu baris seperti semula) */
     .filter-adv{display:contents}.filter-toggle{display:none}.dt{display:contents}.dt span{display:none}
     .fbadge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--blue);color:#fff;font-size:10px;font-weight:700;place-items:center}
@@ -105,6 +110,23 @@
       .chips>*{flex:0 0 auto;white-space:nowrap}
       .chip{padding:8px 14px;font-size:12px}
       .period{line-height:1.5}
+      .notice{padding:12px;font-size:12px}.notice button{width:100%;padding:10px}
+
+      /* daftar transaksi jadi kartu */
+      .mob-sort{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:#f8fafd}
+      .mob-sort label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+      .mob-sort select{flex:1;min-width:0;font-size:16px;padding:9px 10px}
+      .mob-sort button{padding:11px 12px;font-size:12px;white-space:nowrap}
+      .t-trx{display:none}.cards{display:block}
+      .tcard{padding:14px 16px;border-bottom:1px solid #edf1f6}.tcard:last-child{border-bottom:0}
+      .tc-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+      .tc-nota{font:700 14px Manrope}
+      .tc-meta{font-size:11px;color:var(--muted);margin-top:3px}
+      .tc-cust{font-weight:700;color:#263d59;font-size:13px;margin-top:9px}
+      .tc-desc{color:#53657a;font-size:12px;margin-top:3px;line-height:1.45}
+      .tc-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+      .tc-qty{font-size:11px;color:var(--muted);line-height:1.55}
+      .tc-total{font:800 15px Manrope;white-space:nowrap}
     }
   </style>
 </head>
@@ -148,6 +170,7 @@
     </section>
 
     <p class="period" id="periodInfo"></p>
+    <div class="notice no-print" id="dataNotice" hidden></div>
 
     <section class="stats">
       <div class="stat"><div class="stat-top">Total Omzet <span class="stat-icon">↗</span></div><div class="stat-value" id="kTotal">Rp 0</div><div class="stat-note" id="kTotalN">&nbsp;</div></div>
@@ -196,11 +219,17 @@
 
     <section class="panel no-print">
       <div class="panel-head"><div><h3>Daftar Transaksi</h3><p>Data dari Spreadsheet, mengikuti filter di atas. Perubahan data dilakukan langsung di Spreadsheet.</p></div></div>
+      <div class="mob-sort">
+        <label for="mSort">Urutkan</label>
+        <select id="mSort"><option value="">Urutan asli</option><option value="tanggal">Tanggal</option><option value="noNota">No. Nota</option><option value="noSuratJalan">No. Surat Jalan</option><option value="customer">Nama Customer</option><option value="uraian">Uraian Barang</option><option value="jumlah">Jumlah</option><option value="harga">Harga</option><option value="total">Total</option><option value="jenis">Jenis</option></select>
+        <button class="secondary" id="mDir" type="button" disabled>↑ Naik</button>
+      </div>
       <div class="table-wrap" id="trxWrap">
         <table class="t-trx">
           <thead><tr id="trxHead"><th class="sortable" data-sort="noNota" tabindex="0">No. Nota</th><th class="sortable" data-sort="noSuratJalan" tabindex="0">No. Surat Jalan</th><th class="sortable" data-sort="tanggal" tabindex="0">Tanggal</th><th class="sortable" data-sort="customer" tabindex="0">Nama Customer</th><th class="sortable" data-sort="uraian" tabindex="0">Uraian Barang</th><th class="sortable num" data-sort="jumlah" tabindex="0">Jumlah</th><th class="sortable" data-sort="ukuran" tabindex="0">Ukuran</th><th class="sortable num" data-sort="harga" tabindex="0">Harga</th><th class="sortable num" data-sort="total" tabindex="0">Total</th><th class="sortable" data-sort="jenis" tabindex="0">Jenis</th></tr></thead>
           <tbody id="tableBody"><tr><td colspan="10" class="empty">Memuat data...</td></tr></tbody>
         </table>
+        <div class="cards" id="cardList"><div class="empty">Memuat data...</div></div>
       </div>
       <div class="footer"><span id="rowInfo">0 transaksi</span>
         <div class="pager"><button id="pgPrev">‹ Sebelumnya</button><span id="pgInfo">1 / 1</span><button id="pgNext">Berikutnya ›</button></div></div>
@@ -216,7 +245,7 @@
   const MONTHS_S = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   const C = {ppn:'#257de0', non:'#f47230', other:'#9aa5b1', grid:'#e7edf4', text:'#718096'};
   const PAGE_SIZE = 50;
-  let allRecords = [], filtered = [], monthly = [], customers = [], charts = {}, page = 1;
+  let allRecords = [], filtered = [], monthly = [], customers = [], charts = {}, page = 1, onlyNoDate = false;
 
   const rupiah = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
   const number = n => new Intl.NumberFormat('id-ID',{maximumFractionDigits:2}).format(Number(n)||0);
@@ -227,6 +256,7 @@
   const esc = v => String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const formatDate = s => { if(!s) return '—'; const p=s.split('-'); return p.length===3?`${p[2]}-${p[1]}-${p[0]}`:esc(s) };
   const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const validDate = r => /^\d{4}-(0[1-9]|1[0-2])-\d{2}/.test((r&&r.tanggal)||'');
   const monthLabel = k => { const [y,m]=k.split('-'); return MONTHS[+m-1]+' '+y };
 
   function toast(msg, error=false){const t=el('toast');t.textContent=msg;t.className='toast show'+(error?' error':'');setTimeout(()=>t.className='toast',3500)}
@@ -253,6 +283,7 @@
     }).catch(err=>{
       toast(err.message||String(err),true);
       el('tableBody').innerHTML='<tr><td colspan="10" class="empty"><strong>Gagal memuat data</strong>'+esc(err.message||err)+'</td></tr>';
+      el('cardList').innerHTML='<div class="empty"><strong>Gagal memuat data</strong>'+esc(err.message||err)+'</div>';
     }).finally(()=>setBusy(false));
   }
   function fillSelects(){
@@ -270,6 +301,7 @@
     const q=el('search').value.toLowerCase().trim(), from=el('fFrom').value, to=el('fTo').value,
           type=el('fType').value, year=el('fYear').value, month=el('fMonth').value, cust=el('fCust').value;
     return allRecords.filter(r=>{
+      if(onlyNoDate && validDate(r)) return false;
       if(q && !r._hay.includes(q)) return false;
       if((from||to||year||month) && !r.tanggal) return false;
       if(month && r.tanggal.slice(5,7)!==month) return false;
@@ -291,6 +323,7 @@
     if(cust) p.push(cust);
     if(type) p.push(type==='PPN'?'PPN':'Non PPN');
     if(q) p.push('kata kunci "'+q+'"');
+    if(onlyNoDate) p.push('hanya baris tanpa tanggal');
     return 'Periode: '+(p.length?p.join(' · '):'Semua data');
   }
 
@@ -330,7 +363,23 @@
     filtered=applyFilter(); page=1;
     monthly=buildMonthly(filtered); customers=buildCustomers(filtered);
     el('periodInfo').textContent=periodText()+'  ·  '+number(filtered.length)+' transaksi';
-    renderKpis(); renderMonthly(); renderCharts(); renderCustomers(); renderTable();
+    renderKpis(); renderNotice(); renderMonthly(); renderCharts(); renderCustomers(); renderTable();
+  }
+  /* peringatan: baris yang dihitung di Total tetapi tidak masuk rekap bulanan / PPN */
+  function toggleNoDate(){
+    onlyNoDate=!onlyNoDate; refreshAll();
+    if(onlyNoDate){ const t=el('trxWrap'); if(t&&t.scrollIntoView) t.scrollIntoView({behavior:'smooth',block:'start'}); }
+  }
+  function renderNotice(){
+    const box=el('dataNotice');
+    const bad=filtered.filter(r=>!validDate(r)), noType=filtered.filter(r=>r.jenis!=='PPN'&&r.jenis!=='NON PPN');
+    const sum=a=>a.reduce((s,r)=>s+(Number(r.total)||0),0), msgs=[];
+    if(bad.length) msgs.push('<div>⚠ <b>'+number(bad.length)+' baris</b> ('+rupiah(sum(bad))+') tidak punya tanggal yang valid. Baris ini dihitung di Total Omzet, tetapi <b>tidak masuk</b> rekap bulanan, grafik per bulan, dan Laporan Per Bulan.</div>');
+    if(noType.length) msgs.push('<div>⚠ <b>'+number(noType.length)+' baris</b> ('+rupiah(sum(noType))+') belum berjenis PPN / Non PPN, sehingga tidak masuk Omzet PPN maupun Omzet Non PPN.</div>');
+    if(onlyNoDate && !bad.length) msgs.push('<div>Tidak ada baris tanpa tanggal pada filter ini.</div>');
+    if(!msgs.length){box.hidden=true; box.innerHTML=''; return}
+    const btn=(bad.length||onlyNoDate)?'<button class="secondary" type="button" onclick="toggleNoDate()">'+(onlyNoDate?'Tampilkan semua':'Lihat baris tanpa tanggal')+'</button>':'';
+    box.innerHTML='<div class="msgs">'+msgs.join('')+'</div>'+btn; box.hidden=false;
   }
   function renderKpis(){
     const sum=f=>filtered.reduce((s,r)=>s+(f(r)||0),0);
@@ -386,6 +435,7 @@
       th.setAttribute('aria-sort',on?(sortDir===1?'ascending':'descending'):'none');
       th.innerHTML=esc(th.dataset.label||(th.dataset.label=th.textContent.replace(/[▲▼↕]/g,'').trim()))+'<span class="sort-ind">'+(on?(sortDir===1?'▲':'▼'):'↕')+'</span>';
     });
+    el('mSort').value=sortKey||''; el('mDir').disabled=!sortKey; el('mDir').textContent=sortDir===1?'↑ Naik':'↓ Turun';
   }
   function toggleSort(k){
     if(sortKey===k){ if(sortDir===1) sortDir=-1; else {sortKey=null; sortDir=1} }   // klik 1: naik, 2: turun, 3: kembali urutan asli
@@ -396,6 +446,8 @@
     th.addEventListener('click',()=>toggleSort(th.dataset.sort));
     th.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleSort(th.dataset.sort)} });
   });
+  el('mSort').addEventListener('change',()=>{ sortKey=el('mSort').value||null; page=1; updateSortHeaders(); renderTable(); });
+  el('mDir').addEventListener('click',()=>{ if(!sortKey) return; sortDir*=-1; page=1; updateSortHeaders(); renderTable(); });
   updateSortHeaders();
 
   function renderTable(){
@@ -404,13 +456,24 @@
     const sum=rows.reduce((s,r)=>s+r.total,0);
     el('rowInfo').textContent=number(rows.length)+' dari '+number(allRecords.length)+' transaksi · Total '+rupiah(sum);
     el('pgInfo').textContent=page+' / '+pages; el('pgPrev').disabled=page<=1; el('pgNext').disabled=page>=pages;
-    if(!rows.length){el('tableBody').innerHTML='<tr><td colspan="10" class="empty"><strong>Belum ada transaksi yang cocok</strong>Ubah kata kunci atau filter pencarian.</td></tr>';return}
+    if(!rows.length){
+      el('tableBody').innerHTML='<tr><td colspan="10" class="empty"><strong>Belum ada transaksi yang cocok</strong>Ubah kata kunci atau filter pencarian.</td></tr>';
+      el('cardList').innerHTML='<div class="empty"><strong>Belum ada transaksi yang cocok</strong>Ubah kata kunci atau filter pencarian.</div>';
+      return;
+    }
     el('tableBody').innerHTML=slice.map(r=>`<tr>
       <td><b>${esc(r.noNota)}</b></td><td>${esc(r.noSuratJalan||'—')}</td><td>${formatDate(r.tanggal)}</td>
       <td class="customer">${esc(r.customer)}</td><td class="desc">${esc(r.uraian)}</td>
       <td class="num">${number(r.jumlah)}</td><td>${esc(r.ukuran||'—')}</td><td class="num">${number(r.harga)}</td>
       <td class="num"><b>${rupiah(r.total)}</b></td><td><span class="pill ${r.jenis==='PPN'?'ppn':'non'}">${r.jenis==='PPN'?'PPN':(r.jenis==='NON PPN'?'Non PPN':esc(r.jenis||'—'))}</span></td>
     </tr>`).join('');
+    el('cardList').innerHTML=slice.map(r=>`<div class="tcard">
+      <div class="tc-top"><span class="tc-nota">${esc(r.noNota)}</span><span class="pill ${r.jenis==='PPN'?'ppn':'non'}">${r.jenis==='PPN'?'PPN':(r.jenis==='NON PPN'?'Non PPN':esc(r.jenis||'—'))}</span></div>
+      <div class="tc-meta">${formatDate(r.tanggal)}${r.noSuratJalan?' · SJ '+esc(r.noSuratJalan):''}</div>
+      <div class="tc-cust">${esc(r.customer)}</div>
+      <div class="tc-desc">${esc(r.uraian)}</div>
+      <div class="tc-bottom"><div class="tc-qty">${number(r.jumlah)} × ${number(r.harga)}<br>${esc(r.ukuran||'—')}</div><div class="tc-total">${rupiah(r.total)}</div></div>
+    </div>`).join('');
   }
 
   /* ---------- grafik ---------- */
@@ -672,6 +735,7 @@
   document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>setPreset(b.dataset.preset));
   function markChip(p){document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',b.dataset.preset===p))}
   function setPreset(p){
+    onlyNoDate=false;
     const now=new Date(), y=now.getFullYear(), m=now.getMonth();
     el('fFrom').value=''; el('fTo').value=''; el('fYear').value=''; el('fMonth').value='';
     if(p==='all'){el('search').value='';el('fCust').value='';el('fType').value=''}
