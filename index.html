@@ -84,6 +84,11 @@
     tbody tr.nota-item td{color:#53657a;font-size:11.5px;background:#fff}
     tbody tr.nota-item td:first-child{border-left:3px solid #cfe0f5}
     .muted{color:var(--muted)}
+    .seg{display:inline-flex;background:#f1f5fa;border-radius:10px;padding:3px;gap:2px}
+    .seg button{background:transparent;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:600;color:#42566e}
+    .seg button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(26,51,83,.14)}
+    tbody tr.nota-head .tot-label{text-align:right;color:#42566e;font-weight:600}
+    tbody tr.nota-item td.sub{color:#9aa8b8}
 
     /* filter: wadah lanjutan & tombol (desktop tetap satu baris seperti semula) */
     .filter-adv{display:contents}.filter-toggle{display:none}.dt{display:contents}.dt span{display:none}
@@ -94,7 +99,7 @@
       .heading{flex-direction:column;align-items:stretch;gap:14px}
       .head-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
       .head-actions button{padding:12px 8px;font-size:12px;line-height:1.3;text-align:center;border-radius:10px}
-      .head-actions button:nth-child(3),.head-actions button:nth-child(4){order:-1}
+      .head-actions button:nth-child(2),.head-actions button:nth-child(3){order:-1}.head-actions button:first-child{grid-column:1/-1}
 
       .filterbar{padding:12px;border-radius:14px}
       .filter-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -116,6 +121,7 @@
       .chips>*{flex:0 0 auto;white-space:nowrap}
       .chip{padding:8px 14px;font-size:12px}
       .period{line-height:1.5}
+      .seg{width:100%}.seg button{flex:1;padding:10px}
       .notice{padding:12px;font-size:12px}.notice button{width:100%;padding:10px}
 
       /* daftar transaksi jadi kartu */
@@ -152,7 +158,6 @@
       <div><div class="eyebrow">Ringkasan bisnis</div><h2>Dashboard Omzet</h2><p>Laporan penjualan per bulan, komposisi PPN, dan customer terbesar.</p></div>
       <div class="head-actions no-print">
         <button class="secondary" onclick="loadData()">↻ &nbsp;Refresh Data</button>
-        <button class="secondary" onclick="exportTransactions()">⭳ &nbsp;Ekspor Transaksi (CSV)</button>
         <button class="primary" onclick="pdfNota()">⭳ &nbsp;PDF Laporan Per Nota</button>
         <button class="primary" onclick="pdfBulan()">⭳ &nbsp;PDF Laporan Per Bulan</button>
       </div>
@@ -204,8 +209,7 @@
     </section>
 
     <section class="panel" style="margin-bottom:18px">
-      <div class="panel-head"><div><h3>Rekap Omzet Bulanan</h3><p>Januari sampai bulan data terakhir. Bulan tanpa transaksi tetap ditampilkan.</p></div>
-        <button class="secondary no-print" onclick="exportMonthly()">⭳ &nbsp;Ekspor Rekap (CSV)</button></div>
+      <div class="panel-head"><div><h3>Rekap Omzet Bulanan</h3><p>Januari sampai bulan data terakhir. Bulan tanpa transaksi tetap ditampilkan.</p></div></div>
       <div class="table-wrap">
         <table id="tblMonthly">
           <thead><tr><th>Bulan</th><th class="num">Transaksi</th><th class="num">Omzet PPN</th><th class="num">Omzet Non PPN</th><th class="num">Total Omzet</th><th class="num">vs Bulan Lalu</th></tr></thead>
@@ -220,8 +224,7 @@
         <div class="chart-box" id="boxCust"><canvas id="chCust" role="img" aria-label="Grafik 10 customer terbesar"></canvas></div>
       </div>
       <div class="panel">
-        <div class="panel-head"><div><h3>Peringkat Customer</h3><p>Kontribusi terhadap total omzet.</p></div>
-          <button class="secondary no-print" onclick="exportCustomers()">⭳ &nbsp;Ekspor (CSV)</button></div>
+        <div class="panel-head"><div><h3>Peringkat Customer</h3><p>Kontribusi terhadap total omzet.</p></div></div>
         <div class="table-wrap" style="max-height:310px">
           <table><thead><tr><th>#</th><th>Customer</th><th class="num">Total</th><th class="num">Porsi</th></tr></thead><tbody id="custBody"></tbody></table>
         </div>
@@ -229,7 +232,8 @@
     </section>
 
     <section class="panel no-print">
-      <div class="panel-head"><div><h3>Daftar Transaksi</h3><p>Data dari Spreadsheet, mengikuti filter di atas. Perubahan data dilakukan langsung di Spreadsheet.</p></div></div>
+      <div class="panel-head"><div><h3>Daftar Transaksi</h3><p>Data dari Spreadsheet, mengikuti filter di atas. Perubahan data dilakukan langsung di Spreadsheet.</p></div>
+        <div class="seg" id="viewSeg" role="group" aria-label="Tampilan daftar"><button type="button" data-view="nota" class="on">Per Nota</button><button type="button" data-view="item">Per Barang</button></div></div>
       <div class="mob-sort">
         <label for="mSort">Urutkan</label>
         <select id="mSort"><option value="">Urutan asli</option><option value="tanggal">Tanggal</option><option value="noNota">No. Nota</option><option value="noSuratJalan">No. Surat Jalan</option><option value="customer">Nama Customer</option><option value="uraian">Uraian Barang</option><option value="jumlah">Jumlah</option><option value="harga">Harga</option><option value="total">Total</option><option value="jenis">Jenis</option></select>
@@ -484,35 +488,55 @@
   }
   const jenisPill = j => j==='PPN' ? '<span class="pill ppn">PPN</span>' : j==='NON PPN' ? '<span class="pill non">Non PPN</span>' : j==='CAMPUR' ? '<span class="pill mix">Campur</span>' : '<span class="pill non">'+esc(j||'—')+'</span>';
 
+  let viewMode='nota';   // 'nota' = dikelompokkan per nota, 'item' = satu baris per barang
+  const PAGE_ROWS = 50;   // jumlah baris per halaman pada tampilan Per Barang
+
   function renderTable(){
-    const groups=sortRows(groupNotas(filtered)), pages=Math.max(1,Math.ceil(groups.length/PAGE_SIZE)); if(page>pages) page=pages;
-    const slice=groups.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
+    const perNota = viewMode==='nota';
     const sum=filtered.reduce((s,r)=>s+(Number(r.total)||0),0);
-    el('rowInfo').textContent=number(groups.length)+' nota · '+number(filtered.length)+' baris dari '+number(allRecords.length)+' transaksi · Total '+rupiah(sum);
+    const list = perNota ? sortRows(groupNotas(filtered)) : sortRows(filtered);
+    const size = perNota ? PAGE_SIZE : PAGE_ROWS;
+    const pages=Math.max(1,Math.ceil(list.length/size)); if(page>pages) page=pages;
+    const slice=list.slice((page-1)*size, page*size);
+    el('rowInfo').textContent = perNota
+      ? number(list.length)+' nota · '+number(filtered.length)+' baris dari '+number(allRecords.length)+' transaksi · Total '+rupiah(sum)
+      : number(list.length)+' dari '+number(allRecords.length)+' transaksi · Total '+rupiah(sum);
     el('pgInfo').textContent=page+' / '+pages; el('pgPrev').disabled=page<=1; el('pgNext').disabled=page>=pages;
-    if(!groups.length){
+    if(!list.length){
       el('tableBody').innerHTML='<tr><td colspan="10" class="empty"><strong>Belum ada transaksi yang cocok</strong>Ubah kata kunci atau filter pencarian.</td></tr>';
       el('cardList').innerHTML='<div class="empty"><strong>Belum ada transaksi yang cocok</strong>Ubah kata kunci atau filter pencarian.</div>';
       return;
     }
-    // ---- tabel (desktop)
-    el('tableBody').innerHTML=slice.map(g=>{
-      const n=g.items.length, multiCust=g.customers.length>1;
-      if(n===1){
-        const r=g.items[0];
-        return `<tr>
+    const flatRow = r => `<tr>
       <td><b>${esc(r.noNota)}</b></td><td>${esc(r.noSuratJalan||'—')}</td><td>${formatDate(r.tanggal)}</td>
       <td class="customer">${esc(r.customer)}</td><td class="desc">${esc(r.uraian)}</td>
       <td class="num">${number(r.jumlah)}</td><td>${esc(r.ukuran||'—')}</td><td class="num">${number(r.harga)}</td>
       <td class="num"><b>${rupiah(r.total)}</b></td><td>${jenisPill(r.jenis)}</td>
     </tr>`;
-      }
-      const head=`<tr class="nota-head"><td><b>${esc(g.noNota)}</b></td><td></td><td>${formatDate(g.tanggal)}</td><td class="customer">${esc(g.customer)}</td><td colspan="4" class="muted">${n} barang dalam 1 nota</td><td class="num"><b>${rupiah(g.total)}</b></td><td>${jenisPill(g.jenis)}</td></tr>`;
-      const rows=g.items.map(r=>`<tr class="nota-item"><td></td><td>${esc(r.noSuratJalan||'—')}</td><td>${r.tanggal&&r.tanggal!==g.tanggal?formatDate(r.tanggal):''}</td><td>${multiCust?esc(r.customer):''}</td><td class="desc">${esc(r.uraian)}</td><td class="num">${number(r.jumlah)}</td><td>${esc(r.ukuran||'—')}</td><td class="num">${number(r.harga)}</td><td class="num">${rupiah(r.total)}</td><td>${jenisPill(r.jenis)}</td></tr>`).join('');
+
+    if(!perNota){
+      // ---- Per Barang: satu baris/kartu per barang
+      el('tableBody').innerHTML=slice.map(flatRow).join('');
+      el('cardList').innerHTML=slice.map(r=>`<div class="tcard">
+      <div class="tc-top"><span class="tc-nota">${esc(r.noNota)}</span>${jenisPill(r.jenis)}</div>
+      <div class="tc-meta">${formatDate(r.tanggal)}${r.noSuratJalan?' · SJ '+esc(r.noSuratJalan):''}</div>
+      <div class="tc-cust">${esc(r.customer)}</div>
+      <div class="tc-desc">${esc(r.uraian)}</div>
+      <div class="tc-bottom"><div class="tc-qty">${number(r.jumlah)} × ${number(r.harga)}<br>${esc(r.ukuran||'—')}</div><div class="tc-total">${rupiah(r.total)}</div></div>
+    </div>`).join('');
+      return;
+    }
+
+    // ---- Per Nota, tabel (desktop)
+    el('tableBody').innerHTML=slice.map(g=>{
+      const n=g.items.length, multiCust=g.customers.length>1;
+      if(n===1) return flatRow(g.items[0]);
+      const head=`<tr class="nota-head"><td><b>${esc(g.noNota)}</b></td><td></td><td>${formatDate(g.tanggal)}</td><td class="customer">${esc(g.customer)}</td><td colspan="4" class="tot-label">Total nota (${n} barang)</td><td class="num"><b>${rupiah(g.total)}</b></td><td>${jenisPill(g.jenis)}</td></tr>`;
+      const rows=g.items.map(r=>`<tr class="nota-item"><td></td><td>${esc(r.noSuratJalan||'—')}</td><td>${r.tanggal&&r.tanggal!==g.tanggal?formatDate(r.tanggal):''}</td><td>${multiCust?esc(r.customer):''}</td><td class="desc">${esc(r.uraian)}</td><td class="num">${number(r.jumlah)}</td><td>${esc(r.ukuran||'—')}</td><td class="num">${number(r.harga)}</td><td class="num sub">${rupiah(r.total)}</td><td>${jenisPill(r.jenis)}</td></tr>`).join('');
       return head+rows;
     }).join('');
 
-    // ---- kartu (HP): 1 kartu = 1 nota
+    // ---- Per Nota, kartu (HP): 1 kartu = 1 nota
     el('cardList').innerHTML=slice.map(g=>{
       const n=g.items.length;
       const items=g.items.map(r=>`<div class="tc-item"><div class="tc-desc">${esc(r.uraian)}</div><div class="tc-line"><span>${number(r.jumlah)} ${esc(r.ukuran||'')} × ${number(r.harga)}${r.noSuratJalan?' · SJ '+esc(r.noSuratJalan):''}${r.tanggal&&r.tanggal!==g.tanggal?' · '+formatDate(r.tanggal):''}${g.jenis==='CAMPUR'?' '+jenisPill(r.jenis):''}</span><b>${rupiah(r.total)}</b></div></div>`).join('');
@@ -577,28 +601,6 @@
         plugins:{legend:{display:false},
           tooltip:Object.assign({},tip,{callbacks:{title:i=>top[i[0].dataIndex].name, label:c=>' '+rupiah(c.parsed.x)+' ('+pct(c.parsed.x,total)+')'}})}}
     });
-  }
-
-  /* ---------- ekspor ---------- */
-  function downloadCSV(name, rows){
-    const q=v=>{v=String(v==null?'':v);return /[";\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-    const blob=new Blob(['﻿'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
-    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
-    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
-  }
-  function exportTransactions(){
-    if(!filtered.length) return toast('Tidak ada data untuk diekspor.',true);
-    downloadCSV('transaksi-omzet.csv',[['No. Nota','No. Surat Jalan','Tanggal','Nama Customer','Uraian Barang','Jumlah','Ukuran','Harga','Total','Jenis']]
-      .concat(filtered.map(r=>[r.noNota,r.noSuratJalan,formatDate(r.tanggal),r.customer,r.uraian,r.jumlah,r.ukuran,r.harga,r.total,r.jenis])));
-  }
-  function exportMonthly(){
-    if(!monthly.length) return toast('Tidak ada data untuk diekspor.',true);
-    downloadCSV('rekap-omzet-bulanan.csv',[['Bulan','Transaksi','Omzet PPN','Omzet Non PPN','Total Omzet']].concat(monthly.map(m=>[m.label,m.count,m.ppn,m.non,m.total])));
-  }
-  function exportCustomers(){
-    if(!customers.length) return toast('Tidak ada data untuk diekspor.',true);
-    const t=customers.reduce((s,c)=>s+c.total,0);
-    downloadCSV('rekap-omzet-customer.csv',[['Peringkat','Customer','Total Omzet','Porsi (%)']].concat(customers.map((c,i)=>[i+1,c.name,c.total,t?(c.total/t*100).toFixed(2):0])));
   }
 
   /* ---------- laporan PDF (langsung diunduh) ---------- */
@@ -796,6 +798,11 @@
   ['fFrom','fTo'].forEach(id=>el(id).addEventListener('change',()=>{markChip(null);refreshAll()}));
   el('pgPrev').onclick=()=>{page--;renderTable()}; el('pgNext').onclick=()=>{page++;renderTable()};
   el('btnReset').onclick=()=>setPreset('all');
+  document.querySelectorAll('#viewSeg button').forEach(b=>b.onclick=()=>{
+    viewMode=b.dataset.view;
+    document.querySelectorAll('#viewSeg button').forEach(x=>x.classList.toggle('on',x===b));
+    page=1; renderTable();
+  });
   el('btnFilter').onclick=()=>{const o=el('filterAdv').classList.toggle('open'); el('btnFilter').setAttribute('aria-expanded',o?'true':'false')};
   document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>setPreset(b.dataset.preset));
   function markChip(p){document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',b.dataset.preset===p))}
