@@ -549,17 +549,25 @@
       const k=y+'-'+String(mo).padStart(2,'0'), label=MONTHS[mo-1]+' '+y;
       const custs=Object.entries(map[k]||{}).sort((a,b)=>b[1].j-a[1].j);
       if(!custs.length){
-        body.push([String(no++),label,'-','0','0']);
+        body.push([{content:String(no++),styles:{halign:'center',valign:'middle'}},{content:label,styles:{halign:'center',valign:'middle',fontStyle:'bold'}},'-','0','0']);
       } else {
         let mc=0, mj=0;
+        const span=custs.length, mid={halign:'center',valign:'middle'};
         custs.forEach(([name,v],idx)=>{
-          body.push([idx?'':String(no), idx?'':{content:label,styles:{fontStyle:'bold'}}, name, String(v.c), fmt0(v.j)]);
+          // No dan Bulan digabung (rowSpan) dan rata tengah kiri-kanan serta atas-bawah
+          const row=[];
+          if(idx===0){
+            row.push({content:String(no),rowSpan:span,styles:mid});
+            row.push({content:label,rowSpan:span,styles:Object.assign({fontStyle:'bold'},mid)});
+          }
+          row.push(name, String(v.c), fmt0(v.j));
+          body.push(row);
           mc+=v.c; mj+=v.j;
         });
         no++;
         if(custs.length>1){
           body.push([
-            {content:'Subtotal '+label,colSpan:3,styles:Object.assign({halign:'right'},sub)},
+            {content:'Subtotal '+label,colSpan:3,styles:Object.assign({halign:'center',valign:'middle'},sub)},
             {content:String(mc),styles:sub}, {content:fmt0(mj),styles:sub}
           ]);
         }
@@ -573,7 +581,7 @@
       head:[['No','Bulan','Customer','Jumlah Nota','Penjualan (Rp)']],
       body,
       foot:[[{content:'TOTAL',colSpan:3,styles:{halign:'left'}},String(t.c),fmt0(t.j)]],
-      columnStyles:{0:{halign:'center',cellWidth:12},1:{halign:'left',cellWidth:34},2:{halign:'left'},3:{halign:'center',cellWidth:26},4:{halign:'right',cellWidth:36}},
+      columnStyles:{0:{halign:'center',cellWidth:12},1:{halign:'center',cellWidth:34},2:{halign:'left'},3:{halign:'center',cellWidth:26},4:{halign:'right',cellWidth:36}},
       didParseCell:h=>{ if(h.section==='foot'){ h.cell.styles.halign = h.column.index===3?'center':(h.column.index===4?'right':'left'); } }
     }));
     addPageNumbers(d.doc);
