@@ -78,6 +78,12 @@
     .notice{background:#fff8e6;border:1px solid #f3dca0;color:#7a5600;border-radius:12px;padding:11px 14px;font-size:12px;line-height:1.55;margin:0 0 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
     .notice[hidden]{display:none}.notice .msgs{flex:1;min-width:220px}.notice .msgs div+div{margin-top:4px}.notice button{white-space:nowrap}
     .mob-sort{display:none}.cards{display:none}
+    .pill.mix{background:#eef0f4;color:#4a5568}
+    tbody tr.nota-head td{background:#f4f8fd;border-top:2px solid var(--line)}
+    tbody tr.nota-head:first-child td{border-top:0}
+    tbody tr.nota-item td{color:#53657a;font-size:11.5px;background:#fff}
+    tbody tr.nota-item td:first-child{border-left:3px solid #cfe0f5}
+    .muted{color:var(--muted)}
 
     /* filter: wadah lanjutan & tombol (desktop tetap satu baris seperti semula) */
     .filter-adv{display:contents}.filter-toggle{display:none}.dt{display:contents}.dt span{display:none}
@@ -127,6 +133,11 @@
       .tc-bottom{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
       .tc-qty{font-size:11px;color:var(--muted);line-height:1.55}
       .tc-total{font:800 15px Manrope;white-space:nowrap}
+      .tc-items{margin-top:8px}
+      .tc-item{padding:8px 0;border-top:1px dashed var(--line)}.tc-item:first-child{border-top:0}
+      .tc-item .tc-desc{margin-top:0;color:#2f4258;font-weight:500}
+      .tc-line{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:11px;color:var(--muted);margin-top:3px;line-height:1.5}
+      .tc-line b{color:var(--ink);font-size:12px;white-space:nowrap}
     }
   </style>
 </head>
@@ -244,7 +255,7 @@
   const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
   const MONTHS_S = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
   const C = {ppn:'#257de0', non:'#f47230', other:'#9aa5b1', grid:'#e7edf4', text:'#718096'};
-  const PAGE_SIZE = 50;
+  const PAGE_SIZE = 25;   // jumlah NOTA per halaman
   let allRecords = [], filtered = [], monthly = [], customers = [], charts = {}, page = 1, onlyNoDate = false;
 
   const rupiah = n => new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(Number(n)||0);
@@ -450,30 +461,69 @@
   el('mDir').addEventListener('click',()=>{ if(!sortKey) return; sortDir*=-1; page=1; updateSortHeaders(); renderTable(); });
   updateSortHeaders();
 
+  /* satu nota = satu kelompok (nomor nota yang sama digabung, total dijumlahkan) */
+  function groupNotas(rows){
+    const map=new Map();
+    rows.forEach(r=>{
+      const k=String(r.noNota==null?'':r.noNota).trim();
+      let g=map.get(k); if(!g){g={noNota:k,items:[]}; map.set(k,g)}
+      g.items.push(r);
+    });
+    return [...map.values()].map(g=>{
+      const it=g.items, f=it[0], jn=new Set(it.map(r=>r.jenis||''));
+      g.noSuratJalan=f.noSuratJalan||'';
+      g.tanggal=it.map(r=>r.tanggal||'').filter(Boolean).sort()[0]||'';
+      g.customers=[...new Set(it.map(r=>r.customer).filter(Boolean))];
+      g.customer=g.customers.join(' / ');
+      g.uraian=f.uraian||''; g.ukuran=f.ukuran||''; g.harga=Number(f.harga)||0;
+      g.jumlah=it.reduce((x,r)=>x+(Number(r.jumlah)||0),0);
+      g.total=it.reduce((x,r)=>x+(Number(r.total)||0),0);
+      g.jenis=jn.size===1?[...jn][0]:'CAMPUR';
+      return g;
+    });
+  }
+  const jenisPill = j => j==='PPN' ? '<span class="pill ppn">PPN</span>' : j==='NON PPN' ? '<span class="pill non">Non PPN</span>' : j==='CAMPUR' ? '<span class="pill mix">Campur</span>' : '<span class="pill non">'+esc(j||'—')+'</span>';
+
   function renderTable(){
-    const rows=sortRows(filtered), pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE)); if(page>pages) page=pages;
-    const slice=rows.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
-    const sum=rows.reduce((s,r)=>s+r.total,0);
-    el('rowInfo').textContent=number(rows.length)+' dari '+number(allRecords.length)+' transaksi · Total '+rupiah(sum);
+    const groups=sortRows(groupNotas(filtered)), pages=Math.max(1,Math.ceil(groups.length/PAGE_SIZE)); if(page>pages) page=pages;
+    const slice=groups.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
+    const sum=filtered.reduce((s,r)=>s+(Number(r.total)||0),0);
+    el('rowInfo').textContent=number(groups.length)+' nota · '+number(filtered.length)+' baris dari '+number(allRecords.length)+' transaksi · Total '+rupiah(sum);
     el('pgInfo').textContent=page+' / '+pages; el('pgPrev').disabled=page<=1; el('pgNext').disabled=page>=pages;
-    if(!rows.length){
+    if(!groups.length){
       el('tableBody').innerHTML='<tr><td colspan="10" class="empty"><strong>Belum ada transaksi yang cocok</strong>Ubah kata kunci atau filter pencarian.</td></tr>';
       el('cardList').innerHTML='<div class="empty"><strong>Belum ada transaksi yang cocok</strong>Ubah kata kunci atau filter pencarian.</div>';
       return;
     }
-    el('tableBody').innerHTML=slice.map(r=>`<tr>
+    // ---- tabel (desktop)
+    el('tableBody').innerHTML=slice.map(g=>{
+      const n=g.items.length, multiCust=g.customers.length>1;
+      if(n===1){
+        const r=g.items[0];
+        return `<tr>
       <td><b>${esc(r.noNota)}</b></td><td>${esc(r.noSuratJalan||'—')}</td><td>${formatDate(r.tanggal)}</td>
       <td class="customer">${esc(r.customer)}</td><td class="desc">${esc(r.uraian)}</td>
       <td class="num">${number(r.jumlah)}</td><td>${esc(r.ukuran||'—')}</td><td class="num">${number(r.harga)}</td>
-      <td class="num"><b>${rupiah(r.total)}</b></td><td><span class="pill ${r.jenis==='PPN'?'ppn':'non'}">${r.jenis==='PPN'?'PPN':(r.jenis==='NON PPN'?'Non PPN':esc(r.jenis||'—'))}</span></td>
-    </tr>`).join('');
-    el('cardList').innerHTML=slice.map(r=>`<div class="tcard">
-      <div class="tc-top"><span class="tc-nota">${esc(r.noNota)}</span><span class="pill ${r.jenis==='PPN'?'ppn':'non'}">${r.jenis==='PPN'?'PPN':(r.jenis==='NON PPN'?'Non PPN':esc(r.jenis||'—'))}</span></div>
-      <div class="tc-meta">${formatDate(r.tanggal)}${r.noSuratJalan?' · SJ '+esc(r.noSuratJalan):''}</div>
-      <div class="tc-cust">${esc(r.customer)}</div>
-      <div class="tc-desc">${esc(r.uraian)}</div>
-      <div class="tc-bottom"><div class="tc-qty">${number(r.jumlah)} × ${number(r.harga)}<br>${esc(r.ukuran||'—')}</div><div class="tc-total">${rupiah(r.total)}</div></div>
-    </div>`).join('');
+      <td class="num"><b>${rupiah(r.total)}</b></td><td>${jenisPill(r.jenis)}</td>
+    </tr>`;
+      }
+      const head=`<tr class="nota-head"><td><b>${esc(g.noNota)}</b></td><td></td><td>${formatDate(g.tanggal)}</td><td class="customer">${esc(g.customer)}</td><td colspan="4" class="muted">${n} barang dalam 1 nota</td><td class="num"><b>${rupiah(g.total)}</b></td><td>${jenisPill(g.jenis)}</td></tr>`;
+      const rows=g.items.map(r=>`<tr class="nota-item"><td></td><td>${esc(r.noSuratJalan||'—')}</td><td>${r.tanggal&&r.tanggal!==g.tanggal?formatDate(r.tanggal):''}</td><td>${multiCust?esc(r.customer):''}</td><td class="desc">${esc(r.uraian)}</td><td class="num">${number(r.jumlah)}</td><td>${esc(r.ukuran||'—')}</td><td class="num">${number(r.harga)}</td><td class="num">${rupiah(r.total)}</td><td>${jenisPill(r.jenis)}</td></tr>`).join('');
+      return head+rows;
+    }).join('');
+
+    // ---- kartu (HP): 1 kartu = 1 nota
+    el('cardList').innerHTML=slice.map(g=>{
+      const n=g.items.length;
+      const items=g.items.map(r=>`<div class="tc-item"><div class="tc-desc">${esc(r.uraian)}</div><div class="tc-line"><span>${number(r.jumlah)} ${esc(r.ukuran||'')} × ${number(r.harga)}${r.noSuratJalan?' · SJ '+esc(r.noSuratJalan):''}${r.tanggal&&r.tanggal!==g.tanggal?' · '+formatDate(r.tanggal):''}${g.jenis==='CAMPUR'?' '+jenisPill(r.jenis):''}</span><b>${rupiah(r.total)}</b></div></div>`).join('');
+      return `<div class="tcard">
+      <div class="tc-top"><span class="tc-nota">${esc(g.noNota)}</span>${jenisPill(g.jenis)}</div>
+      <div class="tc-meta">${formatDate(g.tanggal)}</div>
+      <div class="tc-cust">${esc(g.customer)}</div>
+      <div class="tc-items">${items}</div>
+      <div class="tc-bottom"><div class="tc-qty">Total nota<br>${n} barang</div><div class="tc-total">${rupiah(g.total)}</div></div>
+    </div>`;
+    }).join('');
   }
 
   /* ---------- grafik ---------- */
