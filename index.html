@@ -419,9 +419,10 @@
   const COMPANY = 'MERDEKA JAYA';   // nama usaha di kop laporan
   const PPN_RATE = 0.11;            // tarif PPN
   const fmt0 = n => new Intl.NumberFormat('id-ID',{maximumFractionDigits:0}).format(Math.round(Number(n)||0));
+  const fmt2 = n => new Intl.NumberFormat('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n)||0);
   const dShort = s => { if(!s) return '-'; const [y,m,d]=s.split('-'); return d+' '+MONTHS_S[+m-1]+' '+y };
 
-  // Gabungkan baris barang menjadi satu baris per nota
+  // Gabungkan baris barang menjadi satu baris per nota (dipakai laporan per bulan)
   function buildNotas(rows){
     const map=new Map();
     rows.forEach(r=>{
@@ -448,9 +449,9 @@
     lines.push(['Tanggal cetak', now.getDate()+' '+MONTHS[now.getMonth()]+' '+now.getFullYear()]);
     return {lines, start, end};
   }
-  function newDoc(title, meta){
+  function newDoc(title, meta, orientation){
     if(!window.jspdf || !window.jspdf.jsPDF){toast('Library PDF gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.',true);return null}
-    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
+    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:orientation||'portrait'});
     const W=doc.internal.pageSize.getWidth(), L=15, R=W-15;
     doc.setFont('helvetica','bold'); doc.setFontSize(19); doc.text(COMPANY,W/2,20,{align:'center'});
     doc.setFontSize(13); doc.text(title,W/2,28,{align:'center'});
@@ -474,17 +475,42 @@
   };
   function fileSafe(s){return String(s).replace(/[^A-Za-z0-9 ._-]+/g,'').trim()}
 
+  /* Laporan Per Nota: rincian baris sesuai Spreadsheet (landscape), tanpa kolom PPN/Piutang */
   function pdfNota(){
     if(!filtered.length) return toast('Tidak ada data. Ubah filter terlebih dahulu.',true);
-    const notas=buildNotas(filtered), meta=reportMeta(filtered), d=newDoc('LAPORAN DAFTAR NOTA PENJUALAN',meta); if(!d) return;
-    const t=notas.reduce((a,n)=>({j:a.j+n.jual,p:a.p+n.ppn,u:a.u+n.piutang}),{j:0,p:0,u:0});
+    const meta=reportMeta(filtered), d=newDoc('LAPORAN DAFTAR NOTA PENJUALAN',meta,'landscape'); if(!d) return;
+
+    // urut: tanggal, lalu nomor nota
+    const rows=filtered.slice().sort((a,b)=>
+      (a.tanggal||'').localeCompare(b.tanggal||'') ||
+      String(a.noNota).localeCompare(String(b.noNota),undefined,{numeric:true}));
+    const totalAll=rows.reduce((s,r)=>s+(Number(r.total)||0),0);
+
     d.doc.autoTable(Object.assign({}, tableStyle, {
       startY:d.startY,
-      head:[['No','No. Nota','Tanggal','Nama Customer','Penjualan (Rp)','PPN '+Math.round(PPN_RATE*100)+'% (Rp)','Piutang (Rp)']],
-      body:notas.map((n,i)=>[i+1,n.noNota,dShort(n.tanggal),n.customer,fmt0(n.jual),fmt0(n.ppn),fmt0(n.piutang)]),
-      foot:[[{content:'TOTAL ('+notas.length+' nota)',colSpan:4,styles:{halign:'left'}},fmt0(t.j),fmt0(t.p),fmt0(t.u)]],
-      columnStyles:{0:{halign:'center',cellWidth:10},1:{halign:'center',cellWidth:19},2:{halign:'center',cellWidth:24},3:{halign:'left'},4:{halign:'right',cellWidth:26},5:{halign:'right',cellWidth:25},6:{halign:'right',cellWidth:26}},
-      didParseCell:h=>{ if(h.section==='foot' && h.column.index>=4) h.cell.styles.halign='right'; }
+      styles:Object.assign({}, tableStyle.styles, {fontSize:8, cellPadding:{top:2,bottom:2,left:2,right:2}}),
+      head:[['No. Nota','No. Surat Jalan','Tanggal Nota','Nama Customer','Uraian Barang','Jumlah','Ukuran','Harga','Total','Jenis']],
+      body:rows.map(r=>[
+        r.noNota, r.noSuratJalan||'', formatDate(r.tanggal), r.customer, r.uraian,
+        fmt2(r.jumlah), r.ukuran||'', fmt2(r.harga), fmt0(r.total),
+        r.jenis==='NON PPN' ? 'Non PPN' : (r.jenis||'')
+      ]),
+      foot:[[{content:'TOTAL ('+rows.length+' baris)',colSpan:8,styles:{halign:'left'}}, fmt0(totalAll), '']],
+      columnStyles:{
+        0:{halign:'center',cellWidth:17},
+        1:{halign:'center',cellWidth:19},
+        2:{halign:'center',cellWidth:22},
+        3:{halign:'left',cellWidth:38},
+        4:{halign:'left'},
+        5:{halign:'right',cellWidth:20},
+        6:{halign:'center',cellWidth:24},
+        7:{halign:'right',cellWidth:22},
+        8:{halign:'right',cellWidth:25},
+        9:{halign:'center',cellWidth:16}
+      },
+      didParseCell:h=>{
+        if(h.section==='foot') h.cell.styles.halign = h.column.index===8 ? 'right' : 'left';
+      }
     }));
     addPageNumbers(d.doc);
     d.doc.save(fileSafe('Laporan Daftar Nota Penjualan '+(el('fCust').value||'Semua Customer')+' '+meta.start+' sd '+meta.end)+'.pdf');
