@@ -62,6 +62,8 @@
     .empty{text-align:center;padding:45px 20px;color:var(--muted);font-size:13px}.empty strong{display:block;color:#354b64;margin-bottom:5px}
     .footer{padding:12px 18px;border-top:1px solid var(--line);color:var(--muted);font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
     .pager{display:flex;gap:6px;align-items:center}.pager button{background:#f1f5fa;border-radius:7px;padding:6px 11px;font-size:11px;font-weight:600;color:#42566e}.pager button:disabled{opacity:.4;cursor:default}
+    th.sortable{cursor:pointer;user-select:none}th.sortable:hover{color:var(--ink);background:#f1f5fa}
+    th.sortable .sort-ind{margin-left:5px;font-size:9px;opacity:.35}th.sortable.sorted{color:var(--navy)}th.sortable.sorted .sort-ind{opacity:1;color:var(--blue)}
     .rank{width:26px;color:var(--muted);font-weight:700}
     .bar-cell{width:90px}.bar-bg{height:6px;border-radius:3px;background:#edf1f6}.bar-fg{height:6px;border-radius:3px;background:var(--blue)}
 
@@ -160,7 +162,7 @@
       <div class="panel-head"><div><h3>Daftar Transaksi</h3><p>Data dari Spreadsheet, mengikuti filter di atas. Perubahan data dilakukan langsung di Spreadsheet.</p></div></div>
       <div class="table-wrap" id="trxWrap">
         <table class="t-trx">
-          <thead><tr><th>No. Nota</th><th>No. Surat Jalan</th><th>Tanggal</th><th>Nama Customer</th><th>Uraian Barang</th><th class="num">Jumlah</th><th>Ukuran</th><th class="num">Harga</th><th class="num">Total</th><th>Jenis</th></tr></thead>
+          <thead><tr id="trxHead"><th class="sortable" data-sort="noNota" tabindex="0">No. Nota</th><th class="sortable" data-sort="noSuratJalan" tabindex="0">No. Surat Jalan</th><th class="sortable" data-sort="tanggal" tabindex="0">Tanggal</th><th class="sortable" data-sort="customer" tabindex="0">Nama Customer</th><th class="sortable" data-sort="uraian" tabindex="0">Uraian Barang</th><th class="sortable num" data-sort="jumlah" tabindex="0">Jumlah</th><th class="sortable" data-sort="ukuran" tabindex="0">Ukuran</th><th class="sortable num" data-sort="harga" tabindex="0">Harga</th><th class="sortable num" data-sort="total" tabindex="0">Total</th><th class="sortable" data-sort="jenis" tabindex="0">Jenis</th></tr></thead>
           <tbody id="tableBody"><tr><td colspan="10" class="empty">Memuat data...</td></tr></tbody>
         </table>
       </div>
@@ -325,8 +327,38 @@
       `<tr><td class="rank">${i+1}</td><td class="customer">${esc(c.name)}</td><td class="num"><b>${rupiah(c.total)}</b></td><td class="num">${pct(c.total,total)}</td></tr>`).join('')
       :'<tr><td colspan="4" class="empty">Tidak ada data</td></tr>';
   }
+  /* ---------- sortir daftar transaksi ---------- */
+  let sortKey=null, sortDir=1;
+  const SORT_NUM=new Set(['jumlah','harga','total']);
+  function sortRows(rows){
+    if(!sortKey) return rows;
+    const k=sortKey, d=sortDir;
+    return rows.slice().sort((a,b)=>{
+      if(SORT_NUM.has(k)) return ((Number(a[k])||0)-(Number(b[k])||0))*d;
+      return String(a[k]==null?'':a[k]).localeCompare(String(b[k]==null?'':b[k]),'id',{numeric:true,sensitivity:'base'})*d;
+    });
+  }
+  function updateSortHeaders(){
+    document.querySelectorAll('#trxHead th[data-sort]').forEach(th=>{
+      const on=th.dataset.sort===sortKey;
+      th.classList.toggle('sorted',on);
+      th.setAttribute('aria-sort',on?(sortDir===1?'ascending':'descending'):'none');
+      th.innerHTML=esc(th.dataset.label||(th.dataset.label=th.textContent.replace(/[▲▼↕]/g,'').trim()))+'<span class="sort-ind">'+(on?(sortDir===1?'▲':'▼'):'↕')+'</span>';
+    });
+  }
+  function toggleSort(k){
+    if(sortKey===k){ if(sortDir===1) sortDir=-1; else {sortKey=null; sortDir=1} }   // klik 1: naik, 2: turun, 3: kembali urutan asli
+    else {sortKey=k; sortDir=1}
+    page=1; updateSortHeaders(); renderTable();
+  }
+  document.querySelectorAll('#trxHead th[data-sort]').forEach(th=>{
+    th.addEventListener('click',()=>toggleSort(th.dataset.sort));
+    th.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleSort(th.dataset.sort)} });
+  });
+  updateSortHeaders();
+
   function renderTable(){
-    const rows=filtered, pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE)); if(page>pages) page=pages;
+    const rows=sortRows(filtered), pages=Math.max(1,Math.ceil(rows.length/PAGE_SIZE)); if(page>pages) page=pages;
     const slice=rows.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
     const sum=rows.reduce((s,r)=>s+r.total,0);
     el('rowInfo').textContent=number(rows.length)+' dari '+number(allRecords.length)+' transaksi · Total '+rupiah(sum);
@@ -508,7 +540,7 @@
         fmt2(r.jumlah), r.ukuran||'', fmt2(r.harga), fmt0(r.total),
         r.jenis==='NON PPN' ? 'Non PPN' : (r.jenis||'')
       ]),
-      foot:[[{content:'TOTAL ('+rows.length+' baris)',colSpan:8,styles:{halign:'left'}}, fmt0(totalAll), '']],
+      foot:[[{content:'TOTAL ('+rows.length+' baris)',colSpan:8,styles:{halign:'center',valign:'middle'}}, fmt0(totalAll), '']],
       columnStyles:{
         0:{halign:'center',cellWidth:15},
         1:{halign:'center',cellWidth:17},
@@ -522,7 +554,7 @@
         9:{halign:'center',cellWidth:14}
       },
       didParseCell:h=>{
-        if(h.section==='foot') h.cell.styles.halign = h.column.index===8 ? 'right' : 'left';
+        if(h.section==='foot') h.cell.styles.halign = h.column.index===0 ? 'center' : (h.column.index===8 ? 'right' : 'left');
       }
     }));
     addPageNumbers(d.doc);
@@ -580,9 +612,9 @@
       startY:d.startY,
       head:[['No','Bulan','Customer','Jumlah Nota','Penjualan (Rp)']],
       body,
-      foot:[[{content:'TOTAL',colSpan:3,styles:{halign:'left'}},String(t.c),fmt0(t.j)]],
+      foot:[[{content:'TOTAL',colSpan:3,styles:{halign:'center',valign:'middle'}},String(t.c),fmt0(t.j)]],
       columnStyles:{0:{halign:'center',cellWidth:12},1:{halign:'center',cellWidth:34},2:{halign:'left'},3:{halign:'center',cellWidth:26},4:{halign:'right',cellWidth:36}},
-      didParseCell:h=>{ if(h.section==='foot'){ h.cell.styles.halign = h.column.index===3?'center':(h.column.index===4?'right':'left'); } }
+      didParseCell:h=>{ if(h.section==='foot'){ h.cell.styles.halign = h.column.index===0?'center':(h.column.index===3?'center':(h.column.index===4?'right':'left')); } }
     }));
     addPageNumbers(d.doc);
     d.doc.save(fileSafe('Laporan Penjualan Per Bulan '+(el('fCust').value||'Semua Customer')+' '+meta.start+' sd '+meta.end)+'.pdf');
