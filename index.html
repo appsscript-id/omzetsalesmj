@@ -71,8 +71,41 @@
 
     @media(max-width:980px){.g-main,.g-half{grid-template-columns:1fr}}
     @media(max-width:850px){.topbar{padding:18px 20px}.wrap{padding:22px 15px 35px}.heading h2{font-size:21px}}
-    @media(max-width:520px){.topbar{align-items:flex-start}.top-right{font-size:10px}.stats{grid-template-columns:repeat(2,1fr);gap:9px}.stat{padding:13px}.stat-value{font-size:17px}.stat-top{font-size:10px}.filter-row>*{width:100%!important;max-width:none!important}.chart-box{height:260px}}
+    @media(max-width:520px){.topbar{align-items:flex-start}.top-right{font-size:10px}.stats{grid-template-columns:repeat(2,1fr);gap:9px}.stat{padding:13px}.stat-value{font-size:17px}.stat-top{font-size:10px}.chart-box{height:260px}}
     .up{color:#0f7a54}.down{color:#c13a44}
+
+    /* filter: wadah lanjutan & tombol (desktop tetap satu baris seperti semula) */
+    .filter-adv{display:contents}.filter-toggle{display:none}.dt{display:contents}.dt span{display:none}
+    .fbadge{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--blue);color:#fff;font-size:10px;font-weight:700;place-items:center}
+
+    /* tampilan HP */
+    @media(max-width:700px){
+      .heading{flex-direction:column;align-items:stretch;gap:14px}
+      .head-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+      .head-actions button{padding:12px 8px;font-size:12px;line-height:1.3;text-align:center;border-radius:10px}
+      .head-actions button:nth-child(3),.head-actions button:nth-child(4){order:-1}
+
+      .filterbar{padding:12px;border-radius:14px}
+      .filter-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+      .filter-row .search{min-width:0}
+      .filter-toggle{display:inline-flex;align-items:center;gap:7px;padding:0 14px;white-space:nowrap;border-radius:9px;font-size:13px}
+      .filter-toggle[aria-expanded="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+      .fbadge{display:inline-grid}
+      .filter-adv{display:none;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:6px;margin-top:2px;border-top:1px dashed var(--line)}
+      .filter-adv.open{display:grid}
+      .filter-adv #fCust{grid-column:1/-1}
+      .filter-row input,.filter-row select{font-size:16px;padding:11px 12px;width:100%;min-width:0;max-width:none}
+      .filter-row input[type=date]{width:100%;min-height:44px;-webkit-appearance:none;appearance:none}
+      .dt{display:flex;flex-direction:column;gap:4px;min-width:0}
+      .dt span{display:block;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+      .filter-adv>button{padding:11px;font-size:13px;border-radius:9px}
+
+      .chips{flex-wrap:nowrap;overflow-x:auto;margin-top:10px;padding-bottom:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+      .chips::-webkit-scrollbar{display:none}
+      .chips>*{flex:0 0 auto;white-space:nowrap}
+      .chip{padding:8px 14px;font-size:12px}
+      .period{line-height:1.5}
+    }
   </style>
 </head>
 <body>
@@ -95,13 +128,16 @@
     <section class="filterbar no-print">
       <div class="filter-row">
         <input class="search" id="search" placeholder="Cari nomor nota, customer, atau uraian barang...">
+        <button class="secondary filter-toggle" id="btnFilter" type="button" aria-expanded="false" aria-controls="filterAdv">⚙ Filter <span class="fbadge" id="fBadge" style="display:none">0</span></button>
+        <div class="filter-adv" id="filterAdv">
         <select id="fYear" title="Tahun"><option value="">Semua Tahun</option></select>
         <select id="fMonth" title="Bulan"><option value="">Semua Bulan</option><option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option><option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option><option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option><option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option></select>
-        <input type="date" id="fFrom" title="Dari tanggal">
-        <input type="date" id="fTo" title="Sampai tanggal">
+        <label class="dt"><span>Dari tanggal</span><input type="date" id="fFrom" title="Dari tanggal"></label>
+        <label class="dt"><span>Sampai tanggal</span><input type="date" id="fTo" title="Sampai tanggal"></label>
         <select id="fCust" title="Customer"><option value="">Semua Customer</option></select>
         <select id="fType" title="Jenis"><option value="">Semua Jenis</option><option value="PPN">PPN</option><option value="NON PPN">Non PPN</option></select>
         <button class="secondary" id="btnReset">Reset</button>
+        </div>
       </div>
       <div class="chips"><span>Periode cepat:</span>
         <button class="chip" data-preset="all">Semua</button>
@@ -285,7 +321,12 @@
   }
 
   /* ---------- render ---------- */
+  function updateFilterBadge(){
+    const n=['fYear','fMonth','fFrom','fTo','fCust','fType'].filter(id=>el(id).value).length, b=el('fBadge');
+    b.textContent=n; b.style.display=n?'':'none';
+  }
   function refreshAll(){
+    updateFilterBadge();
     filtered=applyFilter(); page=1;
     monthly=buildMonthly(filtered); customers=buildCustomers(filtered);
     el('periodInfo').textContent=periodText()+'  ·  '+number(filtered.length)+' transaksi';
@@ -627,6 +668,7 @@
   ['fFrom','fTo'].forEach(id=>el(id).addEventListener('change',()=>{markChip(null);refreshAll()}));
   el('pgPrev').onclick=()=>{page--;renderTable()}; el('pgNext').onclick=()=>{page++;renderTable()};
   el('btnReset').onclick=()=>setPreset('all');
+  el('btnFilter').onclick=()=>{const o=el('filterAdv').classList.toggle('open'); el('btnFilter').setAttribute('aria-expanded',o?'true':'false')};
   document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>setPreset(b.dataset.preset));
   function markChip(p){document.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',b.dataset.preset===p))}
   function setPreset(p){
