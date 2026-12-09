@@ -449,10 +449,20 @@
     lines.push(['Tanggal cetak', now.getDate()+' '+MONTHS[now.getMonth()]+' '+now.getFullYear()]);
     return {lines, start, end};
   }
-  function newDoc(title, meta, orientation){
+  function newDoc(title, meta, orientation, compact){
     if(!window.jspdf || !window.jspdf.jsPDF){toast('Library PDF gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.',true);return null}
     const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:orientation||'portrait'});
-    const W=doc.internal.pageSize.getWidth(), L=15, R=W-15;
+    const W=doc.internal.pageSize.getWidth(), L=compact?10:15, R=W-L;
+    if(compact){
+      // kop ringkas supaya tabel punya lebih banyak ruang
+      doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.text(COMPANY,W/2,12,{align:'center'});
+      doc.setFontSize(10); doc.text(title,W/2,17.5,{align:'center'});
+      doc.setFillColor(0,0,0); doc.rect(L,20,R-L,0.8,'F'); doc.rect(L,21.4,R-L,0.3,'F');
+      doc.setFont('helvetica','normal'); doc.setFontSize(8);
+      let y=26;
+      meta.lines.forEach(([k,v])=>{doc.text(k,L,y); doc.text(': '+v,L+24,y); y+=3.8});
+      return {doc, startY:y+1};
+    }
     doc.setFont('helvetica','bold'); doc.setFontSize(19); doc.text(COMPANY,W/2,20,{align:'center'});
     doc.setFontSize(13); doc.text(title,W/2,28,{align:'center'});
     doc.setFillColor(0,0,0); doc.rect(L,33,R-L,1.4,'F'); doc.rect(L,35.4,R-L,0.5,'F');
@@ -463,8 +473,8 @@
   }
   function addPageNumbers(doc){
     const n=doc.getNumberOfPages(), W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight();
-    for(let i=1;i<=n;i++){doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(110);
-      doc.text(COMPANY+' - Laporan Omzet',15,H-9); doc.text('Halaman '+i+' dari '+n,W-15,H-9,{align:'right'});}
+    for(let i=1;i<=n;i++){doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(110);
+      doc.text(COMPANY+' - Laporan Omzet',10,H-6); doc.text('Halaman '+i+' dari '+n,W-10,H-6,{align:'right'});}
   }
   const tableStyle = {
     theme:'grid', margin:{left:15,right:15,bottom:16},
@@ -475,10 +485,10 @@
   };
   function fileSafe(s){return String(s).replace(/[^A-Za-z0-9 ._-]+/g,'').trim()}
 
-  /* Laporan Per Nota: rincian baris sesuai Spreadsheet (landscape), tanpa kolom PPN/Piutang */
+  /* Laporan Per Nota: rincian baris sesuai Spreadsheet, landscape & huruf kecil agar hemat kertas */
   function pdfNota(){
     if(!filtered.length) return toast('Tidak ada data. Ubah filter terlebih dahulu.',true);
-    const meta=reportMeta(filtered), d=newDoc('LAPORAN DAFTAR NOTA PENJUALAN',meta,'landscape'); if(!d) return;
+    const meta=reportMeta(filtered), d=newDoc('LAPORAN DAFTAR NOTA PENJUALAN',meta,'landscape',true); if(!d) return;
 
     // urut: tanggal, lalu nomor nota
     const rows=filtered.slice().sort((a,b)=>
@@ -488,7 +498,10 @@
 
     d.doc.autoTable(Object.assign({}, tableStyle, {
       startY:d.startY,
-      styles:Object.assign({}, tableStyle.styles, {fontSize:8, cellPadding:{top:2,bottom:2,left:2,right:2}}),
+      margin:{left:10,right:10,top:10,bottom:11},
+      styles:Object.assign({}, tableStyle.styles, {fontSize:6.5, cellPadding:{top:0.9,bottom:0.9,left:1.5,right:1.5}, lineWidth:0.1}),
+      headStyles:Object.assign({}, tableStyle.headStyles, {fontSize:6.5, cellPadding:{top:1.3,bottom:1.3,left:1.5,right:1.5}}),
+      footStyles:Object.assign({}, tableStyle.footStyles, {fontSize:7}),
       head:[['No. Nota','No. Surat Jalan','Tanggal Nota','Nama Customer','Uraian Barang','Jumlah','Ukuran','Harga','Total','Jenis']],
       body:rows.map(r=>[
         r.noNota, r.noSuratJalan||'', formatDate(r.tanggal), r.customer, r.uraian,
@@ -497,16 +510,16 @@
       ]),
       foot:[[{content:'TOTAL ('+rows.length+' baris)',colSpan:8,styles:{halign:'left'}}, fmt0(totalAll), '']],
       columnStyles:{
-        0:{halign:'center',cellWidth:17},
-        1:{halign:'center',cellWidth:19},
-        2:{halign:'center',cellWidth:22},
+        0:{halign:'center',cellWidth:15},
+        1:{halign:'center',cellWidth:17},
+        2:{halign:'center',cellWidth:19},
         3:{halign:'left',cellWidth:38},
         4:{halign:'left'},
-        5:{halign:'right',cellWidth:20},
-        6:{halign:'center',cellWidth:24},
-        7:{halign:'right',cellWidth:22},
-        8:{halign:'right',cellWidth:25},
-        9:{halign:'center',cellWidth:16}
+        5:{halign:'right',cellWidth:17},
+        6:{halign:'center',cellWidth:21},
+        7:{halign:'right',cellWidth:19},
+        8:{halign:'right',cellWidth:22},
+        9:{halign:'center',cellWidth:14}
       },
       didParseCell:h=>{
         if(h.section==='foot') h.cell.styles.halign = h.column.index===8 ? 'right' : 'left';
@@ -516,26 +529,52 @@
     d.doc.save(fileSafe('Laporan Daftar Nota Penjualan '+(el('fCust').value||'Semua Customer')+' '+meta.start+' sd '+meta.end)+'.pdf');
   }
 
+  /* Laporan Per Bulan: dikelompokkan per bulan, tiap bulan berisi baris per customer + subtotal */
   function pdfBulan(){
     if(!filtered.length) return toast('Tidak ada data. Ubah filter terlebih dahulu.',true);
     const notas=buildNotas(filtered), meta=reportMeta(filtered), d=newDoc('LAPORAN PENJUALAN PER BULAN',meta); if(!d) return;
+
+    // bulan -> customer -> {jumlah nota, penjualan}
     const map={};
-    notas.forEach(n=>{const k=(n.tanggal||'').slice(0,7); if(!/^\d{4}-\d{2}$/.test(k)) return;
-      const m=map[k]||(map[k]={c:0,j:0,p:0,u:0}); m.c++; m.j+=n.jual; m.p+=n.ppn; m.u+=n.piutang});
-    const sk=(meta.start||'').slice(0,7), ek=(meta.end||'').slice(0,7), body=[]; let [y,mo]=sk.split('-').map(Number), i=1;
-    const t={c:0,j:0,p:0,u:0};
+    notas.forEach(n=>{
+      const k=(n.tanggal||'').slice(0,7); if(!/^\d{4}-\d{2}$/.test(k)) return;
+      const cn=n.customer||'(Tanpa nama)', mm=map[k]||(map[k]={}), c=mm[cn]||(mm[cn]={c:0,j:0});
+      c.c++; c.j+=n.jual;
+    });
+
+    const sk=(meta.start||'').slice(0,7), ek=(meta.end||'').slice(0,7), body=[];
+    let [y,mo]=sk.split('-').map(Number), no=1;
+    const t={c:0,j:0}, sub={fontStyle:'bold',fillColor:[243,243,243]};
     while(y+'-'+String(mo).padStart(2,'0')<=ek){
-      const k=y+'-'+String(mo).padStart(2,'0'), m=map[k]||{c:0,j:0,p:0,u:0};
-      body.push([i++,MONTHS[mo-1]+' '+y,m.c,fmt0(m.j),fmt0(m.p),fmt0(m.u)]);
-      t.c+=m.c;t.j+=m.j;t.p+=m.p;t.u+=m.u;
+      const k=y+'-'+String(mo).padStart(2,'0'), label=MONTHS[mo-1]+' '+y;
+      const custs=Object.entries(map[k]||{}).sort((a,b)=>b[1].j-a[1].j);
+      if(!custs.length){
+        body.push([String(no++),label,'-','0','0']);
+      } else {
+        let mc=0, mj=0;
+        custs.forEach(([name,v],idx)=>{
+          body.push([idx?'':String(no), idx?'':{content:label,styles:{fontStyle:'bold'}}, name, String(v.c), fmt0(v.j)]);
+          mc+=v.c; mj+=v.j;
+        });
+        no++;
+        if(custs.length>1){
+          body.push([
+            {content:'Subtotal '+label,colSpan:3,styles:Object.assign({halign:'right'},sub)},
+            {content:String(mc),styles:sub}, {content:fmt0(mj),styles:sub}
+          ]);
+        }
+        t.c+=mc; t.j+=mj;
+      }
       if(++mo>12){mo=1;y++}
     }
+
     d.doc.autoTable(Object.assign({}, tableStyle, {
       startY:d.startY,
-      head:[['No','Bulan','Jumlah Nota','Penjualan (Rp)','PPN '+Math.round(PPN_RATE*100)+'% (Rp)','Piutang (Rp)']],
-      body, foot:[[{content:'TOTAL',colSpan:2,styles:{halign:'left'}},String(t.c),fmt0(t.j),fmt0(t.p),fmt0(t.u)]],
-      columnStyles:{0:{halign:'center',cellWidth:12},1:{halign:'left'},2:{halign:'center',cellWidth:24},3:{halign:'right',cellWidth:33},4:{halign:'right',cellWidth:30},5:{halign:'right',cellWidth:33}},
-      didParseCell:h=>{ if(h.section==='foot'){ h.cell.styles.halign = h.column.index===2?'center':(h.column.index>=3?'right':'left'); } }
+      head:[['No','Bulan','Customer','Jumlah Nota','Penjualan (Rp)']],
+      body,
+      foot:[[{content:'TOTAL',colSpan:3,styles:{halign:'left'}},String(t.c),fmt0(t.j)]],
+      columnStyles:{0:{halign:'center',cellWidth:12},1:{halign:'left',cellWidth:34},2:{halign:'left'},3:{halign:'center',cellWidth:26},4:{halign:'right',cellWidth:36}},
+      didParseCell:h=>{ if(h.section==='foot'){ h.cell.styles.halign = h.column.index===3?'center':(h.column.index===4?'right':'left'); } }
     }));
     addPageNumbers(d.doc);
     d.doc.save(fileSafe('Laporan Penjualan Per Bulan '+(el('fCust').value||'Semua Customer')+' '+meta.start+' sd '+meta.end)+'.pdf');
