@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
   <style>
     :root{--navy:#142d4e;--navy2:#1c416b;--blue:#257de0;--orange:#f47230;--bg:#f4f7fb;--ink:#18283d;--muted:#718096;--line:#e7edf4;--green:#15966a;--red:#d94b55;--shadow:0 8px 28px rgba(26,51,83,.07)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:'DM Sans',sans-serif;color:var(--ink)}
@@ -68,41 +70,7 @@
     @media(max-width:980px){.g-main,.g-half{grid-template-columns:1fr}}
     @media(max-width:850px){.topbar{padding:18px 20px}.wrap{padding:22px 15px 35px}.heading h2{font-size:21px}}
     @media(max-width:520px){.topbar{align-items:flex-start}.top-right{font-size:10px}.stats{grid-template-columns:repeat(2,1fr);gap:9px}.stat{padding:13px}.stat-value{font-size:17px}.stat-top{font-size:10px}.filter-row>*{width:100%!important;max-width:none!important}.chart-box{height:260px}}
-    .opt{display:flex;align-items:center;gap:6px;font-size:12px;color:#42566e;font-weight:600;padding:0 4px}.opt input{padding:0;margin:0}
-
-    /* ===== laporan cetak (A4) ===== */
-    #printReport{display:none}
-    @page{size:A4 portrait;margin:14mm 13mm 17mm;
-      @bottom-left{content:"Laporan Omzet · " var(--company,"");font-size:8pt;color:#6b7785}
-      @bottom-right{content:"Halaman " counter(page) " dari " counter(pages);font-size:8pt;color:#6b7785}}
-    @media print{
-      html,body{background:#fff!important}
-      body>*:not(#printReport){display:none!important}
-      #printReport{display:block;color:#1a2433;font-family:Arial,Helvetica,sans-serif;font-size:9.5pt;line-height:1.4}
-      *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-      .rp-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #142d4e;padding-bottom:8px;margin-bottom:12px}
-      .rp-co{font-size:15pt;font-weight:800;color:#142d4e;letter-spacing:.3px}.rp-co small{display:block;font-size:8.5pt;font-weight:400;color:#5b6b7e;letter-spacing:0;margin-top:2px}
-      .rp-doc{text-align:right;font-size:8.5pt;color:#5b6b7e}.rp-doc b{display:block;font-size:12pt;color:#142d4e;margin-bottom:2px}
-      .rp-period{background:#f1f5fa;border-left:4px solid #257de0;padding:7px 11px;margin-bottom:12px;font-size:9.5pt}.rp-period b{color:#142d4e}
-      .rp-sec{margin-bottom:13px;break-inside:avoid}
-      .rp-sec h4{margin:0 0 6px;font-size:10.5pt;color:#142d4e;border-bottom:1px solid #d5deea;padding-bottom:3px}
-      .rp-kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-      .rp-box{border:1px solid #d5deea;border-radius:4px;padding:7px 9px}.rp-box span{display:block;font-size:8pt;color:#5b6b7e}.rp-box b{display:block;font-size:11.5pt;color:#142d4e;margin-top:2px}.rp-box i{display:block;font-style:normal;font-size:7.5pt;color:#7a8898;margin-top:1px}
-      .rp-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
-      .rp-img{width:100%;max-height:68mm;object-fit:contain;display:block}.rp-two .rp-img{max-height:62mm}
-      .rp-table{width:100%;border-collapse:collapse;font-size:8.5pt;min-width:0}
-      .rp-table th{background:#142d4e;color:#fff;font-size:7.5pt;text-transform:none;letter-spacing:0;padding:5px 6px;border:1px solid #142d4e;white-space:normal}
-      .rp-table td{padding:4px 6px;border:1px solid #d5deea;font-size:8.5pt}
-      .rp-table tbody tr:nth-child(even) td{background:#f7f9fc}.rp-table tr{break-inside:avoid}
-      .rp-table thead{display:table-header-group}
-      .rp-table tfoot td{background:#e6edf6!important;font-weight:700;border-top:2px solid #142d4e}
-      .rp-table.sm td,.rp-table.sm th{font-size:7.5pt;padding:3px 5px}
-      .rp-pb{break-before:page}
-      .rp-sign{display:grid;grid-template-columns:1fr 1fr;gap:20mm;margin-top:14mm;break-inside:avoid;font-size:9pt;text-align:center}
-      .rp-sign div{padding-top:2px}.rp-sign p{margin:0 0 18mm}.rp-sign u{text-decoration:none;border-top:1px solid #1a2433;display:block;padding-top:3px;margin:0 14mm}
-      .rp-note{font-size:7.5pt;color:#7a8898;margin-top:8px}
-      .up{color:#0f7a54}.down{color:#c13a44}
-    }
+    .up{color:#0f7a54}.down{color:#c13a44}
   </style>
 </head>
 <body>
@@ -117,8 +85,8 @@
       <div class="head-actions no-print">
         <button class="secondary" onclick="loadData()">↻ &nbsp;Refresh Data</button>
         <button class="secondary" onclick="exportTransactions()">⭳ &nbsp;Ekspor Transaksi (CSV)</button>
-        <label class="opt"><input type="checkbox" id="optDetail"> Sertakan rincian transaksi</label>
-        <button class="primary" onclick="printReport()">⭳ &nbsp;Simpan PDF (A4)</button>
+        <button class="primary" onclick="pdfNota()">⭳ &nbsp;PDF Laporan Per Nota</button>
+        <button class="primary" onclick="pdfBulan()">⭳ &nbsp;PDF Laporan Per Bulan</button>
       </div>
     </section>
 
@@ -200,7 +168,6 @@
         <div class="pager"><button id="pgPrev">‹ Sebelumnya</button><span id="pgInfo">1 / 1</span><button id="pgNext">Berikutnya ›</button></div></div>
     </section>
   </main>
-  <div id="printReport"></div>
   <div class="toast" id="toast"></div>
 
 <script>
@@ -448,76 +415,105 @@
     downloadCSV('rekap-omzet-customer.csv',[['Peringkat','Customer','Total Omzet','Porsi (%)']].concat(customers.map((c,i)=>[i+1,c.name,c.total,t?(c.total/t*100).toFixed(2):0])));
   }
 
-  /* ---------- laporan PDF (A4) ---------- */
-  const COMPANY = 'Merdeka Jaya';   // nama usaha di kop laporan
-  function buildReport(){
-    const now=new Date(), tgl=now.getDate()+' '+MONTHS[now.getMonth()]+' '+now.getFullYear();
-    const total=filtered.reduce((s,r)=>s+r.total,0);
-    const ppn=filtered.reduce((s,r)=>s+(r.jenis==='PPN'?r.total:0),0), non=filtered.reduce((s,r)=>s+(r.jenis==='NON PPN'?r.total:0),0);
-    const nota=new Set(filtered.map(r=>r.noNota).filter(Boolean)).size;
-    const best=monthly.reduce((b,m)=>(!b||m.total>b.total)?m:b,null);
-    const avg=monthly.length?total/monthly.length:0;
-    const img=(k,alt)=>charts[k]?`<img class="rp-img" alt="${alt}" src="${charts[k].toBase64Image('image/png',1)}">`:'<p class="rp-note">Tidak ada data.</p>';
-    const box=(a,b,c)=>`<div class="rp-box"><span>${a}</span><b>${b}</b><i>${c}</i></div>`;
+  /* ---------- laporan PDF (langsung diunduh) ---------- */
+  const COMPANY = 'MERDEKA JAYA';   // nama usaha di kop laporan
+  const PPN_RATE = 0.11;            // tarif PPN
+  const fmt0 = n => new Intl.NumberFormat('id-ID',{maximumFractionDigits:0}).format(Math.round(Number(n)||0));
+  const dShort = s => { if(!s) return '-'; const [y,m,d]=s.split('-'); return d+' '+MONTHS_S[+m-1]+' '+y };
 
-    const mrows=monthly.map((m,i)=>{
-      const prev=i?monthly[i-1].total:null; let g='—';
-      if(prev){const d=(m.total-prev)/prev*100,t=Math.abs(d).toLocaleString('id-ID',{maximumFractionDigits:1})+'%'; g=d>0.05?`<span class="up">▲ ${t}</span>`:d<-0.05?`<span class="down">▼ ${t}</span>`:'0%'}
-      return `<tr><td>${esc(m.label)}</td><td class="num">${number(m.count)}</td><td class="num">${rupiah(m.ppn)}</td><td class="num">${rupiah(m.non)}</td><td class="num"><b>${rupiah(m.total)}</b></td><td class="num">${g}</td></tr>`}).join('');
-    const mt=monthly.reduce((a,m)=>({c:a.c+m.count,p:a.p+m.ppn,n:a.n+m.non,t:a.t+m.total}),{c:0,p:0,n:0,t:0});
-    const crows=customers.slice(0,10).map((c,i)=>`<tr><td class="num">${i+1}</td><td>${esc(c.name)}</td><td class="num">${rupiah(c.total)}</td><td class="num">${pct(c.total,total)}</td></tr>`).join('');
+  // Gabungkan baris barang menjadi satu baris per nota
+  function buildNotas(rows){
+    const map=new Map();
+    rows.forEach(r=>{
+      const key=(r.noNota||'')+'|'+(r.customer||'');
+      let n=map.get(key);
+      if(!n){n={noNota:r.noNota,tanggal:r.tanggal,customer:r.customer,jual:0,dpp:0};map.set(key,n)}
+      n.jual+=r.total; if(r.jenis==='PPN') n.dpp+=r.total;
+      if(r.tanggal && (!n.tanggal || r.tanggal<n.tanggal)) n.tanggal=r.tanggal;
+    });
+    return [...map.values()].map(n=>{const jual=Math.round(n.jual), ppn=Math.round(n.dpp*PPN_RATE); return {noNota:n.noNota,tanggal:n.tanggal,customer:n.customer,jual,ppn,piutang:jual+ppn}})
+      .sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||'') || String(a.noNota).localeCompare(String(b.noNota),undefined,{numeric:true}));
+  }
+  function reportMeta(rows){
+    const dates=rows.map(r=>r.tanggal).filter(Boolean).sort();
+    const from=el('fFrom').value, to=el('fTo').value, year=el('fYear').value, month=el('fMonth').value;
+    let start=from, end=to;
+    if(!start){ start = year&&month ? year+'-'+month+'-01' : year ? year+'-01-01' : dates[0]; }
+    if(!end) end=dates[dates.length-1];
+    const lines=[['Periode', dShort(start)+' s/d '+dShort(end)],
+                 ['Customer', el('fCust').value||'Semua Customer']];
+    if(el('fType').value) lines.push(['Jenis', el('fType').value==='PPN'?'PPN':'Non PPN']);
+    if(el('search').value.trim()) lines.push(['Pencarian', el('search').value.trim()]);
+    const now=new Date();
+    lines.push(['Tanggal cetak', now.getDate()+' '+MONTHS[now.getMonth()]+' '+now.getFullYear()]);
+    return {lines, start, end};
+  }
+  function newDoc(title, meta){
+    if(!window.jspdf || !window.jspdf.jsPDF){toast('Library PDF gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.',true);return null}
+    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
+    const W=doc.internal.pageSize.getWidth(), L=15, R=W-15;
+    doc.setFont('helvetica','bold'); doc.setFontSize(19); doc.text(COMPANY,W/2,20,{align:'center'});
+    doc.setFontSize(13); doc.text(title,W/2,28,{align:'center'});
+    doc.setFillColor(0,0,0); doc.rect(L,33,R-L,1.4,'F'); doc.rect(L,35.4,R-L,0.5,'F');
+    doc.setFont('helvetica','normal'); doc.setFontSize(10);
+    let y=43;
+    meta.lines.forEach(([k,v])=>{doc.text(k,L,y); doc.text(': '+v,L+32,y); y+=5.4});
+    return {doc, startY:y+2};
+  }
+  function addPageNumbers(doc){
+    const n=doc.getNumberOfPages(), W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight();
+    for(let i=1;i<=n;i++){doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(110);
+      doc.text(COMPANY+' - Laporan Omzet',15,H-9); doc.text('Halaman '+i+' dari '+n,W-15,H-9,{align:'right'});}
+  }
+  const tableStyle = {
+    theme:'grid', margin:{left:15,right:15,bottom:16},
+    styles:{font:'helvetica',fontSize:9,textColor:0,lineColor:[170,170,170],lineWidth:0.2,cellPadding:{top:2.4,bottom:2.4,left:2.5,right:2.5},valign:'middle'},
+    headStyles:{fillColor:[230,230,230],textColor:0,fontStyle:'bold',halign:'center',lineColor:[150,150,150]},
+    footStyles:{fillColor:[230,230,230],textColor:0,fontStyle:'bold',lineColor:[150,150,150]},
+    showHead:'everyPage', showFoot:'lastPage', rowPageBreak:'avoid'
+  };
+  function fileSafe(s){return String(s).replace(/[^A-Za-z0-9 ._-]+/g,'').trim()}
 
-    let detail='';
-    if(el('optDetail').checked && filtered.length){
-      detail=`<div class="rp-pb"></div><div class="rp-sec" style="break-inside:auto"><h4>E. Rincian Transaksi (${number(filtered.length)} baris)</h4>
-        <table class="rp-table sm"><thead><tr><th>No</th><th>Tanggal</th><th>No. Nota</th><th>Customer</th><th>Uraian Barang</th><th>Jml</th><th>Total</th><th>Jenis</th></tr></thead><tbody>`+
-        filtered.map((r,i)=>`<tr><td class="num">${i+1}</td><td>${formatDate(r.tanggal)}</td><td>${esc(r.noNota)}</td><td>${esc(r.customer)}</td><td>${esc(r.uraian)}</td><td class="num">${number(r.jumlah)}</td><td class="num">${rupiah(r.total)}</td><td>${r.jenis==='PPN'?'PPN':(r.jenis==='NON PPN'?'Non PPN':esc(r.jenis||'—'))}</td></tr>`).join('')+
-        `</tbody><tfoot><tr><td colspan="6">TOTAL</td><td class="num">${rupiah(total)}</td><td></td></tr></tfoot></table></div>`;
+  function pdfNota(){
+    if(!filtered.length) return toast('Tidak ada data. Ubah filter terlebih dahulu.',true);
+    const notas=buildNotas(filtered), meta=reportMeta(filtered), d=newDoc('LAPORAN DAFTAR NOTA PENJUALAN',meta); if(!d) return;
+    const t=notas.reduce((a,n)=>({j:a.j+n.jual,p:a.p+n.ppn,u:a.u+n.piutang}),{j:0,p:0,u:0});
+    d.doc.autoTable(Object.assign({}, tableStyle, {
+      startY:d.startY,
+      head:[['No','No. Nota','Tanggal','Nama Customer','Penjualan (Rp)','PPN '+Math.round(PPN_RATE*100)+'% (Rp)','Piutang (Rp)']],
+      body:notas.map((n,i)=>[i+1,n.noNota,dShort(n.tanggal),n.customer,fmt0(n.jual),fmt0(n.ppn),fmt0(n.piutang)]),
+      foot:[[{content:'TOTAL ('+notas.length+' nota)',colSpan:4,styles:{halign:'left'}},fmt0(t.j),fmt0(t.p),fmt0(t.u)]],
+      columnStyles:{0:{halign:'center',cellWidth:10},1:{halign:'center',cellWidth:19},2:{halign:'center',cellWidth:24},3:{halign:'left'},4:{halign:'right',cellWidth:26},5:{halign:'right',cellWidth:25},6:{halign:'right',cellWidth:26}},
+      didParseCell:h=>{ if(h.section==='foot' && h.column.index>=4) h.cell.styles.halign='right'; }
+    }));
+    addPageNumbers(d.doc);
+    d.doc.save(fileSafe('Laporan Daftar Nota Penjualan '+(el('fCust').value||'Semua Customer')+' '+meta.start+' sd '+meta.end)+'.pdf');
+  }
+
+  function pdfBulan(){
+    if(!filtered.length) return toast('Tidak ada data. Ubah filter terlebih dahulu.',true);
+    const notas=buildNotas(filtered), meta=reportMeta(filtered), d=newDoc('LAPORAN PENJUALAN PER BULAN',meta); if(!d) return;
+    const map={};
+    notas.forEach(n=>{const k=(n.tanggal||'').slice(0,7); if(!/^\d{4}-\d{2}$/.test(k)) return;
+      const m=map[k]||(map[k]={c:0,j:0,p:0,u:0}); m.c++; m.j+=n.jual; m.p+=n.ppn; m.u+=n.piutang});
+    const sk=(meta.start||'').slice(0,7), ek=(meta.end||'').slice(0,7), body=[]; let [y,mo]=sk.split('-').map(Number), i=1;
+    const t={c:0,j:0,p:0,u:0};
+    while(y+'-'+String(mo).padStart(2,'0')<=ek){
+      const k=y+'-'+String(mo).padStart(2,'0'), m=map[k]||{c:0,j:0,p:0,u:0};
+      body.push([i++,MONTHS[mo-1]+' '+y,m.c,fmt0(m.j),fmt0(m.p),fmt0(m.u)]);
+      t.c+=m.c;t.j+=m.j;t.p+=m.p;t.u+=m.u;
+      if(++mo>12){mo=1;y++}
     }
-
-    el('printReport').innerHTML=`
-      <div class="rp-head">
-        <div class="rp-co">${esc(COMPANY)}<small>Sistem Monitoring Penjualan</small></div>
-        <div class="rp-doc"><b>LAPORAN REKAP OMZET</b>Dicetak: ${tgl}</div>
-      </div>
-      <div class="rp-period"><b>${esc(periodText())}</b> &nbsp;·&nbsp; ${number(filtered.length)} transaksi &nbsp;·&nbsp; ${number(nota)} nota</div>
-
-      <div class="rp-sec"><h4>A. Ringkasan</h4><div class="rp-kpi">
-        ${box('Total Omzet',rupiah(total),monthly.length+' bulan')}
-        ${box('Omzet PPN',rupiah(ppn),pct(ppn,total)+' dari total')}
-        ${box('Omzet Non PPN',rupiah(non),pct(non,total)+' dari total')}
-        ${box('Jumlah Transaksi',number(filtered.length),number(nota)+' nota unik')}
-        ${box('Rata-rata per Bulan',rupiah(avg),monthly.length?'Rata-rata '+monthly.length+' bulan':'—')}
-        ${box('Bulan Tertinggi',best&&best.total>0?esc(best.label):'—',best&&best.total>0?rupiah(best.total):'—')}
-      </div></div>
-
-      <div class="rp-sec"><h4>B. Grafik Omzet</h4>
-        ${img('monthly','Grafik omzet per bulan')}
-        <div class="rp-two" style="margin-top:8px"><div>${img('donut','Komposisi PPN')}</div><div>${img('cust','10 customer terbesar')}</div></div>
-      </div>
-
-      <div class="rp-sec"><h4>C. Rekap Omzet Bulanan</h4>
-        <table class="rp-table"><thead><tr><th>Bulan</th><th>Transaksi</th><th>Omzet PPN</th><th>Omzet Non PPN</th><th>Total Omzet</th><th>vs Bulan Lalu</th></tr></thead>
-        <tbody>${mrows||'<tr><td colspan="6">Tidak ada data.</td></tr>'}</tbody>
-        <tfoot><tr><td>TOTAL</td><td class="num">${number(mt.c)}</td><td class="num">${rupiah(mt.p)}</td><td class="num">${rupiah(mt.n)}</td><td class="num">${rupiah(mt.t)}</td><td></td></tr></tfoot></table>
-      </div>
-
-      <div class="rp-sec"><h4>D. 10 Customer Terbesar</h4>
-        <table class="rp-table"><thead><tr><th>#</th><th>Customer</th><th>Total Omzet</th><th>Porsi</th></tr></thead>
-        <tbody>${crows||'<tr><td colspan="4">Tidak ada data.</td></tr>'}</tbody></table>
-      </div>
-
-      <div class="rp-sign"><div><p>Dibuat oleh,</p><u>&nbsp;</u></div><div><p>Mengetahui,</p><u>&nbsp;</u></div></div>
-      <div class="rp-note">Sumber data: Google Spreadsheet. Nilai dalam Rupiah (IDR). Persentase "vs Bulan Lalu" membandingkan total omzet dengan bulan sebelumnya.</div>
-      ${detail}`;
-    document.documentElement.style.setProperty('--company','"'+COMPANY.replace(/"/g,'')+'"');
+    d.doc.autoTable(Object.assign({}, tableStyle, {
+      startY:d.startY,
+      head:[['No','Bulan','Jumlah Nota','Penjualan (Rp)','PPN '+Math.round(PPN_RATE*100)+'% (Rp)','Piutang (Rp)']],
+      body, foot:[[{content:'TOTAL',colSpan:2,styles:{halign:'left'}},String(t.c),fmt0(t.j),fmt0(t.p),fmt0(t.u)]],
+      columnStyles:{0:{halign:'center',cellWidth:12},1:{halign:'left'},2:{halign:'center',cellWidth:24},3:{halign:'right',cellWidth:33},4:{halign:'right',cellWidth:30},5:{halign:'right',cellWidth:33}},
+      didParseCell:h=>{ if(h.section==='foot'){ h.cell.styles.halign = h.column.index===2?'center':(h.column.index>=3?'right':'left'); } }
+    }));
+    addPageNumbers(d.doc);
+    d.doc.save(fileSafe('Laporan Penjualan Per Bulan '+(el('fCust').value||'Semua Customer')+' '+meta.start+' sd '+meta.end)+'.pdf');
   }
-  function printReport(){
-    if(!filtered.length) return toast('Tidak ada data untuk dicetak. Ubah filter terlebih dahulu.',true);
-    buildReport();
-    setTimeout(()=>window.print(),80);
-  }
-  window.addEventListener('beforeprint',()=>{if(filtered.length) buildReport()});
 
   /* ---------- event ---------- */
   let timer;
