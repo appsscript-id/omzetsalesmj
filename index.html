@@ -626,11 +626,30 @@
     if(!filtered.length) return toast('Tidak ada data. Ubah filter terlebih dahulu.',true);
     const meta=reportMeta(filtered), d=newDoc('LAPORAN DAFTAR NOTA PENJUALAN',meta,'landscape',true); if(!d) return;
 
-    // urut: tanggal, lalu nomor nota
-    const rows=filtered.slice().sort((a,b)=>
-      (a.tanggal||'').localeCompare(b.tanggal||'') ||
-      String(a.noNota).localeCompare(String(b.noNota),undefined,{numeric:true}));
+    // kelompokkan baris dengan nomor nota yang sama; urut: tanggal terawal, lalu nomor nota
+    const gmap=new Map();
+    filtered.forEach(r=>{const k=String(r.noNota==null?'':r.noNota).trim(); if(!gmap.has(k)) gmap.set(k,[]); gmap.get(k).push(r)});
+    const groups=[...gmap.entries()].map(([nota,items])=>{
+      items.sort((a,b)=>(a.tanggal||'').localeCompare(b.tanggal||'') || String(a.noSuratJalan||'').localeCompare(String(b.noSuratJalan||''),undefined,{numeric:true}));
+      return {nota, items, first:items[0].tanggal||''};
+    }).sort((a,b)=>a.first.localeCompare(b.first) || a.nota.localeCompare(b.nota,undefined,{numeric:true}));
+    const rows=[].concat(...groups.map(g=>g.items));
     const totalAll=rows.reduce((s,r)=>s+(Number(r.total)||0),0);
+    const mid={halign:'center',valign:'middle'}, midL={halign:'left',valign:'middle'};
+    const body=[];
+    groups.forEach(g=>{
+      const n=g.items.length, f=g.items[0];
+      const sameDate=g.items.every(r=>r.tanggal===f.tanggal), sameCust=g.items.every(r=>r.customer===f.customer);
+      g.items.forEach((r,i)=>{
+        const row=[];
+        if(i===0) row.push({content:g.nota,rowSpan:n,styles:Object.assign({fontStyle:'bold'},mid)});   // No. Nota satu kali per kelompok
+        row.push(r.noSuratJalan||'');
+        if(sameDate){ if(i===0) row.push({content:formatDate(f.tanggal),rowSpan:n,styles:mid}); } else row.push(formatDate(r.tanggal));
+        if(sameCust){ if(i===0) row.push({content:f.customer||'',rowSpan:n,styles:midL}); } else row.push(r.customer||'');
+        row.push(r.uraian, fmt2(r.jumlah), r.ukuran||'', fmt2(r.harga), fmt0(r.total), r.jenis==='NON PPN' ? 'Non PPN' : (r.jenis||''));
+        body.push(row);
+      });
+    });
 
     d.doc.autoTable(Object.assign({}, tableStyle, {
       startY:d.startY,
@@ -639,12 +658,8 @@
       headStyles:Object.assign({}, tableStyle.headStyles, {fontSize:6.5, cellPadding:{top:1.3,bottom:1.3,left:1.5,right:1.5}}),
       footStyles:Object.assign({}, tableStyle.footStyles, {fontSize:7}),
       head:[['No. Nota','No. Surat Jalan','Tanggal Nota','Nama Customer','Uraian Barang','Jumlah','Ukuran','Harga','Total','Jenis']],
-      body:rows.map(r=>[
-        r.noNota, r.noSuratJalan||'', formatDate(r.tanggal), r.customer, r.uraian,
-        fmt2(r.jumlah), r.ukuran||'', fmt2(r.harga), fmt0(r.total),
-        r.jenis==='NON PPN' ? 'Non PPN' : (r.jenis||'')
-      ]),
-      foot:[[{content:'TOTAL ('+rows.length+' baris)',colSpan:8,styles:{halign:'center',valign:'middle'}}, fmt0(totalAll), '']],
+      body,
+      foot:[[{content:'TOTAL ('+groups.length+' nota · '+rows.length+' baris)',colSpan:8,styles:{halign:'center',valign:'middle'}}, fmt0(totalAll), '']],
       columnStyles:{
         0:{halign:'center',cellWidth:15},
         1:{halign:'center',cellWidth:17},
