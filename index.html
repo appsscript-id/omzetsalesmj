@@ -86,9 +86,27 @@
     .muted{color:var(--muted)}
     .logout{background:rgba(255,255,255,.14);color:#fff;border-radius:8px;padding:6px 11px;font-size:11px;font-weight:600;margin-left:6px}.logout:hover{background:rgba(255,255,255,.24)}
     body.locked>header,body.locked>main{visibility:hidden}
-    .gate{position:fixed;inset:0;z-index:50;background:linear-gradient(115deg,#112744,#1c416b);display:grid;place-items:center;padding:20px}.gate[hidden]{display:none}
-    .gate-card{background:#fff;border-radius:18px;padding:28px 24px 24px;width:100%;max-width:360px;box-shadow:0 20px 60px rgba(8,20,40,.35);text-align:center}
-    .gate-icon{width:52px;height:52px;border-radius:15px;background:#edf4fc;color:var(--blue);display:grid;place-items:center;font-size:24px;margin:0 auto 14px}
+    .gate{position:fixed;inset:0;z-index:50;overflow:hidden;background:radial-gradient(120% 120% at 18% 8%,#1d4572 0%,#112744 52%,#08172b 100%);display:grid;place-items:center;padding:20px}.gate[hidden]{display:none}
+    /* latar bergerak: orbit cahaya, cincin berputar, sapuan radar, dan kisi halus */
+    .gate-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+    .gate-bg::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:46px 46px;-webkit-mask-image:radial-gradient(circle at 50% 50%,#000 0%,transparent 72%);mask-image:radial-gradient(circle at 50% 50%,#000 0%,transparent 72%)}
+    .gate-bg .sweep{position:absolute;left:50%;top:50%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;background:conic-gradient(from 0deg,transparent 0 68%,rgba(37,125,224,.20) 86%,rgba(72,214,160,.10) 94%,transparent 100%);animation:gSpin 30s linear infinite;will-change:transform}
+    .gate-bg .orb{position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);border-radius:50%;filter:blur(64px);opacity:var(--o);background:var(--c);animation:gOrbit var(--d) linear infinite;will-change:transform}
+    .gate-bg .o1{--s:420px;--r:24vmin;--d:42s;--c:#257de0;--o:.50}
+    .gate-bg .o2{--s:340px;--r:32vmin;--d:58s;--c:#f47230;--o:.28;animation-direction:reverse}
+    .gate-bg .o3{--s:300px;--r:17vmin;--d:34s;--c:#48d6a0;--o:.22}
+    .gate-bg .ring{position:absolute;left:50%;top:50%;border-radius:50%;border:1px solid rgba(255,255,255,.10);will-change:transform}
+    .gate-bg .ring::after{content:'';position:absolute;top:-4px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#7fb4f0;box-shadow:0 0 16px 2px rgba(127,180,240,.9)}
+    .gate-bg .r1{width:74vmin;height:74vmin;margin:-37vmin 0 0 -37vmin;animation:gSpin 46s linear infinite}
+    .gate-bg .r2{width:116vmin;height:116vmin;margin:-58vmin 0 0 -58vmin;border-color:rgba(255,255,255,.07);animation:gSpin 70s linear infinite reverse}
+    .gate-bg .r2::after{background:#f9a173;box-shadow:0 0 16px 2px rgba(244,114,48,.8)}
+    @keyframes gSpin{to{transform:rotate(360deg)}}
+    @keyframes gOrbit{from{transform:rotate(0deg) translateX(var(--r)) rotate(0deg)}to{transform:rotate(360deg) translateX(var(--r)) rotate(-360deg)}}
+    @keyframes gIn{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+    @media(prefers-reduced-motion:reduce){.gate-bg *,.gate-card{animation:none!important}}
+    .gate-card{position:relative;z-index:1;background:rgba(255,255,255,.97);border:1px solid rgba(255,255,255,.55);border-radius:20px;padding:30px 26px 22px;width:100%;max-width:370px;box-shadow:0 24px 70px rgba(4,12,26,.5);text-align:center;animation:gIn .7s cubic-bezier(.2,.8,.2,1) both}
+    .gate-foot{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:11px;color:#8393a6;letter-spacing:.3px}
+    .gate-icon{width:54px;height:54px;border-radius:16px;background:linear-gradient(135deg,#257de0,#1c416b);color:#fff;display:grid;place-items:center;margin:0 auto 14px;box-shadow:0 8px 20px rgba(37,125,224,.35)}
     .gate-card h2{font:800 20px Manrope;margin:0 0 6px}.gate-card p{margin:0 0 18px;color:var(--muted);font-size:13px}
     .gate-card input{width:100%;font-size:16px;padding:13px 14px;text-align:center;letter-spacing:2px}
     .gate-err{min-height:18px;margin:10px 0 4px;color:var(--red);font-size:12px;font-weight:600;line-height:1.4}
@@ -261,13 +279,15 @@
     </section>
   </main>
   <div class="gate" id="gate" hidden>
+    <div class="gate-bg" aria-hidden="true"><span class="sweep"></span><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><span class="ring r1"></span><span class="ring r2"></span></div>
     <form class="gate-card" id="gateForm" autocomplete="on">
-      <div class="gate-icon">🔒</div>
+      <div class="gate-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor"/></svg></div>
       <h2>Rekap Omzet</h2>
       <p>Masukkan kode akses untuk melihat data.</p>
       <input type="password" id="pinInput" name="password" placeholder="Kode akses" autocomplete="current-password" autocapitalize="off" spellcheck="false">
       <div class="gate-err" id="gateErr" role="alert"></div>
       <button class="primary" id="gateBtn" type="submit">Masuk</button>
+      <div class="gate-foot">Sistem monitoring penjualan</div>
     </form>
   </div>
   <div class="toast" id="toast"></div>
