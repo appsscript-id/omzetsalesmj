@@ -84,6 +84,15 @@
     tbody tr.nota-item td{color:#53657a;font-size:11.5px;background:#fff}
     tbody tr.nota-item td:first-child{border-left:3px solid #cfe0f5}
     .muted{color:var(--muted)}
+    .logout{background:rgba(255,255,255,.14);color:#fff;border-radius:8px;padding:6px 11px;font-size:11px;font-weight:600;margin-left:6px}.logout:hover{background:rgba(255,255,255,.24)}
+    body.locked>header,body.locked>main{visibility:hidden}
+    .gate{position:fixed;inset:0;z-index:50;background:linear-gradient(115deg,#112744,#1c416b);display:grid;place-items:center;padding:20px}.gate[hidden]{display:none}
+    .gate-card{background:#fff;border-radius:18px;padding:28px 24px 24px;width:100%;max-width:360px;box-shadow:0 20px 60px rgba(8,20,40,.35);text-align:center}
+    .gate-icon{width:52px;height:52px;border-radius:15px;background:#edf4fc;color:var(--blue);display:grid;place-items:center;font-size:24px;margin:0 auto 14px}
+    .gate-card h2{font:800 20px Manrope;margin:0 0 6px}.gate-card p{margin:0 0 18px;color:var(--muted);font-size:13px}
+    .gate-card input{width:100%;font-size:16px;padding:13px 14px;text-align:center;letter-spacing:2px}
+    .gate-err{min-height:18px;margin:10px 0 4px;color:var(--red);font-size:12px;font-weight:600;line-height:1.4}
+    .gate-card .primary{width:100%;padding:13px;font-size:14px;border-radius:10px}.gate-card .primary:disabled{opacity:.6;cursor:default}
     tbody tr.clickable{cursor:pointer}tbody tr.clickable:hover td{background:#f3f8ff}tbody tr.clickable.sel td{background:#eaf3fd}
     .seg{display:inline-flex;background:#f1f5fa;border-radius:10px;padding:3px;gap:2px}
     .seg button{background:transparent;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:600;color:#42566e}
@@ -151,7 +160,7 @@
 <body>
   <header class="topbar">
     <div class="brand"><div class="brand-icon">▤</div><div><h1>Rekap Omzet</h1><p>Sistem monitoring penjualan</p></div></div>
-    <div class="top-right"><span class="dot"></span> <span id="lastUpdate">Terhubung ke Spreadsheet</span></div>
+    <div class="top-right"><span class="dot"></span> <span id="lastUpdate">Terhubung ke Spreadsheet</span><button class="logout no-print" id="btnLogout" type="button">Keluar</button></div>
   </header>
 
   <main class="wrap">
@@ -251,6 +260,16 @@
         <div class="pager"><button id="pgPrev">‹ Sebelumnya</button><span id="pgInfo">1 / 1</span><button id="pgNext">Berikutnya ›</button></div></div>
     </section>
   </main>
+  <div class="gate" id="gate" hidden>
+    <form class="gate-card" id="gateForm" autocomplete="on">
+      <div class="gate-icon">🔒</div>
+      <h2>Rekap Omzet</h2>
+      <p>Masukkan kode akses untuk melihat data.</p>
+      <input type="password" id="pinInput" name="password" placeholder="Kode akses" autocomplete="current-password" autocapitalize="off" spellcheck="false">
+      <div class="gate-err" id="gateErr" role="alert"></div>
+      <button class="primary" id="gateBtn" type="submit">Masuk</button>
+    </form>
+  </div>
   <div class="toast" id="toast"></div>
 
 <script>
@@ -281,13 +300,36 @@
   /* ---------- ambil data ---------- */
   function fetchRecords(){
     if(window.google && google.script && google.script.run){
-      return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).getRecords());
+      return new Promise((ok,fail)=>google.script.run.withSuccessHandler(ok).withFailureHandler(fail).getRecords(PIN));
     }
     if(API_URL){
-      return fetch(API_URL+(API_URL.includes('?')?'&':'?')+'action=records').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
+      return fetch(API_URL+(API_URL.includes('?')?'&':'?')+'action=records&pin='+encodeURIComponent(PIN))
+        .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
+        .then(res=>{if(res&&res.error)throw new Error(res.error);return res});
     }
     return Promise.reject(new Error('Halaman tidak berjalan di Apps Script dan API_URL belum diisi.'));
   }
+  /* ---------- kode akses ---------- */
+  const PIN_KEY='rekapOmzet:pin';
+  let PIN='';
+  function getStoredPin(){ try{ return localStorage.getItem(PIN_KEY)||'' }catch(e){ return '' } }
+  function storePin(p){ try{ localStorage.setItem(PIN_KEY,p) }catch(e){} }
+  function clearStored(){ try{ localStorage.removeItem(PIN_KEY); localStorage.removeItem(CACHE_KEY) }catch(e){} }
+  function showGate(msg){
+    document.body.classList.add('locked'); el('gate').hidden=false;
+    el('gateErr').textContent=msg||''; el('gateBtn').disabled=false;
+    setTimeout(()=>el('pinInput').focus(),50);
+  }
+  function hideGate(){ document.body.classList.remove('locked'); el('gate').hidden=true; el('gateBtn').disabled=false; el('pinInput').value=''; el('gateErr').textContent='' }
+  el('gateForm').addEventListener('submit',e=>{
+    e.preventDefault();
+    const v=el('pinInput').value.trim(); if(!v) return;
+    PIN=v; el('gateBtn').disabled=true; el('gateErr').textContent='Memeriksa...'; loadData();
+  });
+  el('btnLogout').addEventListener('click',()=>{
+    PIN=''; clearStored(); onlyNoDate=false; applyRecords([]); el('lastUpdate').textContent='Terhubung ke Spreadsheet'; showGate('');
+  });
+
   /* ---------- cache lokal: tampilkan data terakhir dulu, perbarui di belakang ---------- */
   const CACHE_KEY='rekapOmzet:v1';
   function readCache(){
@@ -302,8 +344,10 @@
     fillSelects(); refreshAll();
   }
   function loadData(){
+    if(!PIN){ showGate(); return }
+    const gateOpen=!el('gate').hidden;
     let shownCache=false;
-    if(!allRecords.length){
+    if(!allRecords.length && !gateOpen){
       const c=readCache();
       if(c){
         shownCache=true; applyRecords(c.records);
@@ -314,14 +358,26 @@
     setBusy(!shownCache);
     fetchRecords().then(res=>{
       const recs=res.records||[];
-      writeCache(recs);
+      storePin(PIN); writeCache(recs);
       applyRecords(recs);
+      hideGate();
       el('lastUpdate').textContent='Diperbarui '+hhmm(new Date());
     }).catch(err=>{
-      toast((shownCache||allRecords.length)?'Gagal memperbarui data, menampilkan data tersimpan. '+(err.message||err):(err.message||String(err)),true);
-      if(shownCache||allRecords.length){ el('lastUpdate').textContent='Data tersimpan (gagal memperbarui)'; return }
-      el('tableBody').innerHTML='<tr><td colspan="10" class="empty"><strong>Gagal memuat data</strong>'+esc(err.message||err)+'</td></tr>';
-      el('cardList').innerHTML='<div class="empty"><strong>Gagal memuat data</strong>'+esc(err.message||err)+'</div>';
+      const raw=String((err&&err.message)||err||''), clean=raw.replace(/^[\s\S]*?\[(?:AUTH|LOCK)\]\s*/,'');
+      const hasData=shownCache||allRecords.length>0;
+      if(/\[AUTH\]/.test(raw)){            // kode akses salah / belum diatur: kosongkan data dan minta ulang
+        PIN=''; clearStored(); applyRecords([]); showGate(clean); return;
+      }
+      if(/\[LOCK\]/.test(raw)){            // terkunci sementara: data tersimpan tetap boleh dilihat
+        if(hasData){ toast(clean,true); el('lastUpdate').textContent='Data tersimpan (terkunci sementara)'; hideGate(); }
+        else showGate(clean);
+        return;
+      }
+      if(!el('gate').hidden){ showGate('Gagal terhubung: '+raw); return }
+      toast(hasData?'Gagal memperbarui data, menampilkan data tersimpan. '+raw:raw,true);
+      if(hasData){ el('lastUpdate').textContent='Data tersimpan (gagal memperbarui)'; return }
+      el('tableBody').innerHTML='<tr><td colspan="10" class="empty"><strong>Gagal memuat data</strong>'+esc(raw)+'</td></tr>';
+      el('cardList').innerHTML='<div class="empty"><strong>Gagal memuat data</strong>'+esc(raw)+'</div>';
     }).finally(()=>setBusy(false));
   }
   function fillSelects(){
@@ -861,7 +917,8 @@
     markChip(p); refreshAll();
   }
   markChip('all');
-  loadData();
+  PIN=getStoredPin();
+  if(PIN) loadData(); else showGate();
 </script>
 </body>
 </html>
