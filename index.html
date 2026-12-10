@@ -84,6 +84,7 @@
     tbody tr.nota-item td{color:#53657a;font-size:11.5px;background:#fff}
     tbody tr.nota-item td:first-child{border-left:3px solid #cfe0f5}
     .muted{color:var(--muted)}
+    tbody tr.clickable{cursor:pointer}tbody tr.clickable:hover td{background:#f3f8ff}tbody tr.clickable.sel td{background:#eaf3fd}
     .seg{display:inline-flex;background:#f1f5fa;border-radius:10px;padding:3px;gap:2px}
     .seg button{background:transparent;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:600;color:#42566e}
     .seg button.on{background:#fff;color:var(--navy);box-shadow:0 1px 3px rgba(26,51,83,.14)}
@@ -199,17 +200,17 @@
 
     <section class="grid g-main">
       <div class="panel">
-        <div class="panel-head"><div><h3>Omzet per Bulan</h3><p>Dipisah PPN dan Non PPN. Arahkan kursor ke batang untuk melihat rinciannya.</p></div></div>
+        <div class="panel-head"><div><h3>Omzet per Bulan</h3><p>Dipisah PPN dan Non PPN. Arahkan kursor untuk rincian, klik batang untuk memfilter bulan itu.</p></div></div>
         <div class="chart-box" id="boxMonthly"><canvas id="chMonthly" role="img" aria-label="Grafik omzet per bulan"></canvas></div>
       </div>
       <div class="panel">
-        <div class="panel-head"><div><h3>Komposisi PPN</h3><p>Porsi omzet pada periode terpilih.</p></div></div>
+        <div class="panel-head"><div><h3>Komposisi PPN</h3><p>Porsi omzet pada periode terpilih. Klik PPN / Non PPN untuk memfilter.</p></div></div>
         <div class="chart-box" id="boxDonut"><canvas id="chDonut" role="img" aria-label="Komposisi PPN dan Non PPN"></canvas></div>
       </div>
     </section>
 
     <section class="panel" style="margin-bottom:18px">
-      <div class="panel-head"><div><h3>Rekap Omzet Bulanan</h3><p>Januari sampai bulan data terakhir. Bulan tanpa transaksi tetap ditampilkan.</p></div></div>
+      <div class="panel-head"><div><h3>Rekap Omzet Bulanan</h3><p>Januari sampai bulan data terakhir. Bulan tanpa transaksi tetap ditampilkan. Klik baris untuk memfilter bulan.</p></div></div>
       <div class="table-wrap">
         <table id="tblMonthly">
           <thead><tr><th>Bulan</th><th class="num">Transaksi</th><th class="num">Omzet PPN</th><th class="num">Omzet Non PPN</th><th class="num">Total Omzet</th><th class="num">vs Bulan Lalu</th></tr></thead>
@@ -220,11 +221,11 @@
 
     <section class="grid g-half">
       <div class="panel">
-        <div class="panel-head"><div><h3>10 Customer Terbesar</h3><p>Berdasarkan total omzet pada filter aktif.</p></div></div>
+        <div class="panel-head"><div><h3>10 Customer Terbesar</h3><p>Berdasarkan total omzet pada filter aktif. Klik batang untuk memfilter customer.</p></div></div>
         <div class="chart-box" id="boxCust"><canvas id="chCust" role="img" aria-label="Grafik 10 customer terbesar"></canvas></div>
       </div>
       <div class="panel">
-        <div class="panel-head"><div><h3>Peringkat Customer</h3><p>Kontribusi terhadap total omzet.</p></div></div>
+        <div class="panel-head"><div><h3>Peringkat Customer</h3><p>Kontribusi terhadap total omzet. Klik nama untuk memfilter.</p></div></div>
         <div class="table-wrap" style="max-height:310px">
           <table><thead><tr><th>#</th><th>Customer</th><th class="num">Total</th><th class="num">Porsi</th></tr></thead><tbody id="custBody"></tbody></table>
         </div>
@@ -287,16 +288,38 @@
     }
     return Promise.reject(new Error('Halaman tidak berjalan di Apps Script dan API_URL belum diisi.'));
   }
+  /* ---------- cache lokal: tampilkan data terakhir dulu, perbarui di belakang ---------- */
+  const CACHE_KEY='rekapOmzet:v1';
+  function readCache(){
+    try{ const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null'); return c&&Array.isArray(c.records)?c:null }catch(e){ return null }
+  }
+  function writeCache(records){
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({t:Date.now(),records})) }catch(e){ /* penyimpanan penuh/tidak tersedia: abaikan */ }
+  }
+  const hhmm = d => String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  function applyRecords(records){
+    allRecords=(records||[]).map(r=>{r._hay=[r.noNota,r.noSuratJalan,r.customer,r.uraian,r.ukuran].join(' ').toLowerCase();return r});
+    fillSelects(); refreshAll();
+  }
   function loadData(){
-    setBusy(true);
+    let shownCache=false;
+    if(!allRecords.length){
+      const c=readCache();
+      if(c){
+        shownCache=true; applyRecords(c.records);
+        const d=new Date(c.t), today=new Date().toDateString()===d.toDateString();
+        el('lastUpdate').textContent='Data tersimpan '+(today?hhmm(d):d.getDate()+'/'+(d.getMonth()+1)+' '+hhmm(d))+' · memperbarui...';
+      }
+    }
+    setBusy(!shownCache);
     fetchRecords().then(res=>{
-      allRecords=(res.records||[]).map(r=>{r._hay=[r.noNota,r.noSuratJalan,r.customer,r.uraian,r.ukuran].join(' ').toLowerCase();return r});
-      fillSelects();
-      const d=new Date();
-      el('lastUpdate').textContent='Diperbarui '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
-      refreshAll();
+      const recs=res.records||[];
+      writeCache(recs);
+      applyRecords(recs);
+      el('lastUpdate').textContent='Diperbarui '+hhmm(new Date());
     }).catch(err=>{
-      toast(err.message||String(err),true);
+      toast((shownCache||allRecords.length)?'Gagal memperbarui data, menampilkan data tersimpan. '+(err.message||err):(err.message||String(err)),true);
+      if(shownCache||allRecords.length){ el('lastUpdate').textContent='Data tersimpan (gagal memperbarui)'; return }
       el('tableBody').innerHTML='<tr><td colspan="10" class="empty"><strong>Gagal memuat data</strong>'+esc(err.message||err)+'</td></tr>';
       el('cardList').innerHTML='<div class="empty"><strong>Gagal memuat data</strong>'+esc(err.message||err)+'</div>';
     }).finally(()=>setBusy(false));
@@ -421,15 +444,33 @@
       const prev=i?monthly[i-1].total:null; let g='<span class="flat">—</span>';
       if(prev){ const d=(m.total-prev)/prev*100; const t=Math.abs(d).toLocaleString('id-ID',{maximumFractionDigits:1})+'%';
         g=d>0.05?`<span class="up">▲ ${t}</span>`:d<-0.05?`<span class="down">▼ ${t}</span>`:'<span class="flat">● 0%</span>'; }
-      return `<tr><td><b>${esc(m.label)}</b></td><td class="num">${number(m.count)}</td><td class="num">${rupiah(m.ppn)}</td><td class="num">${rupiah(m.non)}</td><td class="num"><b>${rupiah(m.total)}</b></td><td class="num">${g}</td></tr>`;
+      return `<tr class="clickable${(el('fYear').value+'-'+el('fMonth').value)===m.key?' sel':''}" data-m="${m.key}" title="Klik untuk memfilter bulan ini"><td><b>${esc(m.label)}</b></td><td class="num">${number(m.count)}</td><td class="num">${rupiah(m.ppn)}</td><td class="num">${rupiah(m.non)}</td><td class="num"><b>${rupiah(m.total)}</b></td><td class="num">${g}</td></tr>`;
     }).join('');
     const t=monthly.reduce((a,m)=>({c:a.c+m.count,p:a.p+m.ppn,n:a.n+m.non,t:a.t+m.total}),{c:0,p:0,n:0,t:0});
     el('monthlyFoot').innerHTML=`<tr><td>TOTAL</td><td class="num">${number(t.c)}</td><td class="num">${rupiah(t.p)}</td><td class="num">${rupiah(t.n)}</td><td class="num">${rupiah(t.t)}</td><td></td></tr>`;
   }
+  /* ---------- klik untuk memfilter (grafik & tabel) ---------- */
+  function quickFiltered(msg){ markChip(null); refreshAll(); toast(msg+' · klik lagi untuk melepas'); }
+  function setCustFilter(name){
+    if(!name || ![...el('fCust').options].some(o=>o.value===name)) return;
+    if(el('fCust').value===name){ el('fCust').value=''; markChip(null); refreshAll(); toast('Filter customer dilepas'); return }
+    el('fCust').value=name; quickFiltered('Filter customer: '+name);
+  }
+  function setMonthFilter(key){
+    const [y,m]=String(key).split('-');
+    if(!y||!m) return;
+    if(el('fYear').value===y && el('fMonth').value===m){ el('fYear').value=''; el('fMonth').value=''; markChip(null); refreshAll(); toast('Filter bulan dilepas'); return }
+    el('fYear').value=y; el('fMonth').value=m; el('fFrom').value=''; el('fTo').value='';
+    quickFiltered('Filter bulan: '+MONTHS[+m-1]+' '+y);
+  }
+  function setTypeFilter(t){
+    if(el('fType').value===t){ el('fType').value=''; markChip(null); refreshAll(); toast('Filter jenis dilepas'); return }
+    el('fType').value=t; quickFiltered('Filter jenis: '+(t==='PPN'?'PPN':'Non PPN'));
+  }
   function renderCustomers(){
     const total=customers.reduce((s,c)=>s+c.total,0);
     el('custBody').innerHTML=customers.length?customers.map((c,i)=>
-      `<tr><td class="rank">${i+1}</td><td class="customer">${esc(c.name)}</td><td class="num"><b>${rupiah(c.total)}</b></td><td class="num">${pct(c.total,total)}</td></tr>`).join('')
+      `<tr class="clickable${c.name===el('fCust').value?' sel':''}" data-c="${esc(c.name)}" title="Klik untuk memfilter customer ini"><td class="rank">${i+1}</td><td class="customer">${esc(c.name)}</td><td class="num"><b>${rupiah(c.total)}</b></td><td class="num">${pct(c.total,total)}</td></tr>`).join('')
       :'<tr><td colspan="4" class="empty">Tidak ada data</td></tr>';
   }
   /* ---------- sortir daftar transaksi ---------- */
@@ -561,6 +602,7 @@
     if(window.Chart){
       Chart.defaults.font.family="'DM Sans',sans-serif"; Chart.defaults.font.size=11; Chart.defaults.color=C.text;
     }
+    const ptr=(e,els)=>{ if(e.native&&e.native.target) e.native.target.style.cursor=els.length?'pointer':'default' };
     const tip={backgroundColor:'#142d4e',padding:10,cornerRadius:8,titleFont:{weight:'700'},boxPadding:4};
     const multiYear=new Set(monthly.map(m=>m.key.slice(0,4))).size>1;
     const labels=monthly.map(m=>{const [y,mm]=m.key.split('-'); return MONTHS_S[+mm-1]+(multiYear?' '+y.slice(2):'')});
@@ -571,7 +613,7 @@
         {label:'PPN', data:monthly.map(m=>m.ppn), backgroundColor:C.ppn, borderColor:'#fff', borderWidth:2, borderRadius:4, borderSkipped:false, maxBarThickness:38},
         {label:'Non PPN', data:monthly.map(m=>m.non), backgroundColor:C.non, borderColor:'#fff', borderWidth:2, borderRadius:4, borderSkipped:false, maxBarThickness:38}
       ]},
-      options:{responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
+      options:{responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false}, onHover:ptr, onClick:(e,els)=>{ if(els.length && monthly[els[0].index]) setMonthFilter(monthly[els[0].index].key) },
         scales:{x:{stacked:true,grid:{display:false}}, y:{stacked:true,beginAtZero:true,grid:{color:C.grid},border:{display:false},ticks:{callback:v=>compact(v)}}},
         plugins:{legend:{position:'top',align:'end',labels:{usePointStyle:true,pointStyle:'rectRounded',boxWidth:9,boxHeight:9}},
           tooltip:Object.assign({},tip,{callbacks:{
@@ -587,7 +629,7 @@
     mkChart('donut','boxDonut','chDonut', total<=0, {
       type:'doughnut',
       data:{labels:dl, datasets:[{data:dv, backgroundColor:dc, borderColor:'#fff', borderWidth:3, hoverOffset:4}]},
-      options:{responsive:true, maintainAspectRatio:false, cutout:'62%',
+      options:{responsive:true, maintainAspectRatio:false, cutout:'62%', onHover:ptr, onClick:(e,els)=>{ if(els.length && els[0].index<2) setTypeFilter(els[0].index===0?'PPN':'NON PPN') },
         plugins:{legend:{position:'bottom',labels:{usePointStyle:true,pointStyle:'rectRounded',boxWidth:9,boxHeight:9,padding:14}},
           tooltip:Object.assign({},tip,{callbacks:{label:c=>' '+c.label+': '+rupiah(c.parsed)+' ('+pct(c.parsed,total)+')'}})}}
     });
@@ -596,7 +638,7 @@
     mkChart('cust','boxCust','chCust', !top.length, {
       type:'bar',
       data:{labels:top.map(c=>c.name.length>26?c.name.slice(0,25)+'…':c.name), datasets:[{label:'Total omzet', data:top.map(c=>c.total), backgroundColor:C.ppn, borderRadius:4, borderSkipped:false, maxBarThickness:20}]},
-      options:{indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      options:{indexAxis:'y', responsive:true, maintainAspectRatio:false, onHover:ptr, onClick:(e,els)=>{ if(els.length && top[els[0].index]) setCustFilter(top[els[0].index].name) },
         scales:{x:{beginAtZero:true,grid:{color:C.grid},border:{display:false},ticks:{callback:v=>compact(v)}}, y:{grid:{display:false},ticks:{autoSkip:false}}},
         plugins:{legend:{display:false},
           tooltip:Object.assign({},tip,{callbacks:{title:i=>top[i[0].dataIndex].name, label:c=>' '+rupiah(c.parsed.x)+' ('+pct(c.parsed.x,total)+')'}})}}
@@ -798,6 +840,8 @@
   ['fFrom','fTo'].forEach(id=>el(id).addEventListener('change',()=>{markChip(null);refreshAll()}));
   el('pgPrev').onclick=()=>{page--;renderTable()}; el('pgNext').onclick=()=>{page++;renderTable()};
   el('btnReset').onclick=()=>setPreset('all');
+  el('custBody').addEventListener('click',e=>{ const tr=e.target.closest('tr[data-c]'); if(tr) setCustFilter(tr.dataset.c) });
+  el('monthlyBody').addEventListener('click',e=>{ const tr=e.target.closest('tr[data-m]'); if(tr) setMonthFilter(tr.dataset.m) });
   document.querySelectorAll('#viewSeg button').forEach(b=>b.onclick=()=>{
     viewMode=b.dataset.view;
     document.querySelectorAll('#viewSeg button').forEach(x=>x.classList.toggle('on',x===b));
